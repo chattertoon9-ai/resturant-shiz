@@ -455,7 +455,7 @@ button.role-card .rc-open{display:inline-block;margin-top:8px;font-weight:800;fo
 .owner-cta button.mgr{background:var(--pos-orange);border-color:var(--pos-orange-d)}
 .owner-cta .oc-t{display:block;font-size:28px;font-weight:800;letter-spacing:.01em}
 .owner-cta .oc-s{display:block;margin-top:7px;font-size:13px;font-weight:600;opacity:.85;line-height:1.45}
-/* Owner main page — sub-account CTA buttons (Manager, HR, Admin, Waiter, Cook, Procurement) */
+/* Owner main page — sub-account CTA buttons (Manager, HR, Admin, Waiter, Cook, Procurement, Counter) */
 .sub-cta{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin:10px 0 4px}
 @media(min-width:900px){.sub-cta{grid-template-columns:repeat(3,1fr)}}
 .sub-cta button{font:inherit;cursor:pointer;border-radius:16px;padding:18px 14px 15px;text-align:left;border:2px solid var(--navy);background:var(--navy);color:#fff;box-shadow:var(--shadow);display:flex;gap:11px;align-items:flex-start;width:100%}
@@ -596,8 +596,6 @@ button.role-card .rc-open{display:inline-block;margin-top:8px;font-weight:800;fo
     <button class="btn orange" id="staffLoginBtn">Staff Login →</button>
   </div></div>
   <div class="wrap">
-    <div class="demo-note" data-i18n="demoNote">Demo note: Orders aur business data ab Firebase se sab devices par real-time sync hota hai — guest aik phone se order kare to waiter doosre phone par foran dekhega. Login sirf is device par rehta hai; internet na ho to aakhri cached data dikhta hai aur connection aate hi sync ho jata hai.</div>
-
     <h1 style="text-align:center;font-size:38px;color:#fff;text-shadow:0 2px 16px rgba(0,0,0,.6);margin:18px 0 4px">QR Tables</h1>
     <p style="text-align:center;color:#F3E9D7;text-shadow:0 1px 8px rgba(0,0,0,.65);font-weight:600;margin:0 0 16px" data-i18n="subtitle">Scan the QR on your table — the menu opens right away, no app or login needed.</p>
 
@@ -778,7 +776,7 @@ function defaultRightsForRole(role){
  if(role==='Procurement')return ['procurement'];
  return [];
 }
-function findUser(un){if(!un||typeof state==='undefined'||!state||!state.users)return null;for(var i=0;i<state.users.length;i++)if(state.users[i].username===un)return state.users[i];return null;}
+function findUser(un){if(!un||typeof state==='undefined'||!state||!state.users)return null;un=String(un).toLowerCase();for(var i=0;i<state.users.length;i++)if(String(state.users[i].username).toLowerCase()===un)return state.users[i];return null;}
 function rightsOfUser(u){
  if(!u)return [];
  if(u.role==='Owner')return ALL_RIGHT_KEYS.slice();
@@ -855,7 +853,7 @@ function seedStaff(){
    salaryPayments:[]}
  ];
 }
-function defaultState(){return {users:[],orders:[],rooms:[],reservations:[],staff:seedStaff(),staffSeeded:true,waiters:JSON.parse(JSON.stringify(SEED_WAITERS)),purchases:[],reqs:[],cash:[],seq:1001,acctSeq:5001,accounts:[],menuItems:JSON.parse(JSON.stringify(DEFAULT_MENU))};}
+function defaultState(){return {users:[],orders:[],rooms:[],reservations:[],staff:seedStaff(),staffSeeded:true,waiters:JSON.parse(JSON.stringify(SEED_WAITERS)),purchases:[],reqs:[],cash:[],seq:1001,acctSeq:5001,accounts:[],attendance:{},issuedAmounts:[],menuItems:JSON.parse(JSON.stringify(DEFAULT_MENU))};}
 var state;
 try{ state=JSON.parse(localStorage.getItem(LS_KEY))||defaultState(); }catch(e){ state=defaultState(); }
 if(!state.users||!state.users.length) state.users=defaultState().users;
@@ -881,6 +879,7 @@ state.users.forEach(function(u){if(u.role==='HR & Admin'||u.role==='Admin and HR
 if(!state.staff)state.staff=[];
 state.staff.forEach(function(s){if(!s.id)s.id=newId('emp');if(typeof s.joining==='undefined')s.joining='';if(!s.advances)s.advances=[];if(!s.salaryPayments)s.salaryPayments=[];});
 if(!state.staffSeeded){if(!state.staff.length)state.staff=seedStaff();state.staffSeeded=true;}
+if(!state.attendance)state.attendance={};if(!state.issuedAmounts)state.issuedAmounts=[];
 /* Cleanup migration: purani buggy version ke stale Rs 0 / blank-date wale records har load par hata do.
    Purchases: amount 0, missing ya NaN amount, ya blank/missing date wala entry remove.
    Rooms: rate 0, total 0 ya missing rate wali booking remove.
@@ -922,7 +921,7 @@ function save(){ syncLedger(); try{ localStorage.setItem(LS_KEY,JSON.stringify(s
    se khulta hai + offline notice dikhta hai — blank screen ya crash kabhi nahi. */
 var FB_CONFIG={apiKey:"AIzaSyBjZc98XP_kCapfUJzwi5BjcgABjgwLc2c",authDomain:"shizcon-restaurant.firebaseapp.com",databaseURL:"https://shizcon-restaurant-default-rtdb.firebaseio.com",projectId:"shizcon-restaurant",storageBucket:"shizcon-restaurant.firebasestorage.app",messagingSenderId:"977400389396",appId:"1:977400389396:web:fef3e3c38a1d3063a16c01"};
 var FB_PATH='shizcon-restaurant';
-var FB_SHARED=['orders','rooms','reservations','staff','staffSeeded','waiters','purchases','reqs','cash','accounts','seq','acctSeq','menuItems'];
+var FB_SHARED=['orders','rooms','reservations','staff','staffSeeded','waiters','purchases','reqs','cash','accounts','seq','acctSeq','menuItems','attendance','issuedAmounts'];
 var fbDb=null,fbRef=null,fbOnline=false,fbEverOnline=false,fbPushTimer=null,fbLastJson='',fbBarTimer=null;
 function fbSharedOf(st){var o={};FB_SHARED.forEach(function(k){var v=st?st[k]:undefined;o[k]=(typeof v==='undefined')?null:v;});return o;}
 function fbCacheWrite(){try{localStorage.setItem(LS_KEY,JSON.stringify(state));}catch(e){}}
@@ -948,7 +947,8 @@ function fbPushNow(){
 }
 function fbNormalizeShared(s){
  /* Firebase khaali arrays ko null/absent bana deta hai — wapas proper arrays banao */
- ['orders','rooms','reservations','staff','waiters','purchases','reqs','cash','accounts','menuItems'].forEach(function(k){if(!Array.isArray(s[k]))s[k]=[];});
+ ['orders','rooms','reservations','staff','waiters','purchases','reqs','cash','accounts','menuItems','issuedAmounts'].forEach(function(k){if(!Array.isArray(s[k]))s[k]=[];});
+ if(!s.attendance||typeof s.attendance!=='object'||Array.isArray(s.attendance))s.attendance={};
  if(!s.seq)s.seq=1001;
  if(!s.acctSeq)s.acctSeq=5001;
  s.staff.forEach(function(x){if(x){if(!x.advances)x.advances=[];if(!x.salaryPayments)x.salaryPayments=[];}});
@@ -1004,12 +1004,12 @@ var currentTab='roles';
    karta hai. Back kabhi logout NAHI karta aur showAuth() kabhi call NAHI hota —
    logout sirf Logout button (#logoutBtn) se hota hai. */
 var navHistory=[];
-function screenSnap(){return {tab:currentTab,ownerMode:ownerMode,ownerUsersOpen:ownerUsersOpen,hrMode:hrMode,counterTableOpen:counterTableOpen,counterSel:counterSel,counterTab:counterTab,counterPosTab:counterPosTab};}
+function screenSnap(){return {tab:currentTab,ownerMode:ownerMode,ownerUsersOpen:ownerUsersOpen,hrMode:hrMode,counterTableOpen:counterTableOpen,counterSel:counterSel,counterTab:counterTab,counterPosTab:counterPosTab,adminMode:adminMode};}
 function pushHistory(){var s=screenSnap();var top=navHistory[navHistory.length-1];if(top&&JSON.stringify(top)===JSON.stringify(s))return;navHistory.push(s);if(navHistory.length>80)navHistory.shift();}
 function navBack(){
  if(!navHistory.length){toast('Pehle se main page par hain');return;}
  var s=navHistory.pop();
- currentTab=s.tab;ownerMode=s.ownerMode;ownerUsersOpen=s.ownerUsersOpen;hrMode=s.hrMode;counterTableOpen=s.counterTableOpen;counterSel=s.counterSel;counterTab=s.counterTab;counterPosTab=s.counterPosTab;
+ currentTab=s.tab;ownerMode=s.ownerMode;ownerUsersOpen=s.ownerUsersOpen;hrMode=s.hrMode;counterTableOpen=s.counterTableOpen;counterSel=s.counterSel;counterTab=s.counterTab;counterPosTab=s.counterPosTab;adminMode=s.adminMode||'main';
  $$('.view').forEach(function(v){v.classList.remove('active');});
  var el=$('#view-'+currentTab);if(el)el.classList.add('active');
  renderNav();render();window.scrollTo(0,0);
@@ -1142,12 +1142,10 @@ window.addEventListener('storage',function(e){
 
 /* ================= I18N (front door) ================= */
 var I18N={
- ur:{demoNote:'Demo note: Orders aur business data ab Firebase se sab devices par real-time sync hota hai — guest aik phone se order kare to waiter doosre phone par foran dekhega. Login sirf is device par rehta hai; internet na ho to aakhri cached data dikhta hai aur connection aate hi sync ho jata hai.',
-  subtitle:'Apni table par laga QR scan karein — menu foran khul jayega, koi app ya login nahi chahiye.',
+ ur:{subtitle:'Apni table par laga QR scan karein — menu foran khul jayega, koi app ya login nahi chahiye.',
   hint:'Camera is code ki taraf karein — is table ka menu khul jayega',openMenu:"Is table ka menu kholein →",prev:'Previous',next:'Next',
   tablesHead:'Tables & Lounge',printHead:'Table QR Sheet',printSub:'Sab tables ke QR aik sheet mein — print karne ke liye apne browser ya phone ke menu se Print choose karein, har table ka QR alag page par aayega.',printBtn:'QR sheet kholein'},
- en:{demoNote:'Demo note: Orders and business data now sync in real time across devices via Firebase — a guest order placed on one phone appears on the waiter\u2019s phone right away. Login stays on this device; if the internet is down, the last cached data is shown and sync resumes when the connection returns.',
-  subtitle:'Scan the QR on your table — the menu opens right away, no app or login needed.',
+ en:{subtitle:'Scan the QR on your table — the menu opens right away, no app or login needed.',
   hint:"Point your camera at the code to open this table's menu",openMenu:"Open this table's menu →",prev:'Previous',next:'Next',
   tablesHead:'Tables & Lounge',printHead:'Table QR Sheet',printSub:'All table QRs on one sheet — to print, choose Print from your browser or phone menu; each table QR comes on its own page.',printBtn:'Open QR sheet'}
 };
@@ -1194,9 +1192,9 @@ $('#staffLoginBtn').addEventListener('click',function(){showAuth();});
 var authMode='login';
 function showAuth(){$('#frontDoor').style.display='none';$('#guestView').style.display='none';$('#staffApp').style.display='none';$('#authView').style.display='block';renderAuthAccounts();refreshAuthSetup();window.scrollTo(0,0);}
 $('#authBack').addEventListener('click',function(){showFront();});
-function showFront(){$('#authView').style.display='none';$('#staffApp').style.display='none';$('#guestView').style.display='none';$('#frontDoor').style.display='block';window.scrollTo(0,0);}
+function showFront(){$('#authView').style.display='none';$('#staffApp').style.display='none';$('#guestView').style.display='none';$('#frontDoor').style.display='block';window.scrollTo(0,0);renderCarousel();/* Front door khulte hi QR Tables grid taaza state se dobara bane — purana cached FREE/occupied status na dikhe */}
 $('#authRole').innerHTML=Object.keys(ROLES).map(function(r){return '<option>'+esc(r)+'</option>';}).join('');
-function waiterByUsername(un){if(!un)return null;for(var i=0;i<state.waiters.length;i++)if(state.waiters[i].username===un)return state.waiters[i];return null;}
+function waiterByUsername(un){if(!un)return null;un=String(un).toLowerCase();for(var i=0;i<state.waiters.length;i++)if(String(state.waiters[i].username).toLowerCase()===un)return state.waiters[i];return null;}
 function accountName(u){if(u.role==='Waiter'){var w=waiterByUsername(u.username);if(w&&w.name)return w.name;}return u.username;}
 function renderAuthAccounts(){
  /* Login screen ke neeche users/accounts ki list nahi dikhti — container hamesha khaali rehta hai,
@@ -1217,7 +1215,7 @@ function setAuthMode(m){if(isSetupMode()){refreshAuthSetup();return;}authMode=m;
 $('#tabLogin').addEventListener('click',function(){setAuthMode('login');});
 $('#tabSignup').addEventListener('click',function(){setAuthMode('signup');});
 $('#authSubmit').addEventListener('click',function(){
- var u=$('#authUser').value.trim(),r=$('#authRole').value,pw=$('#authPass').value,err=$('#authErr');
+ var u=$('#authUser').value.trim().toLowerCase().replace(/\s+/g,''),r=$('#authRole').value,pw=$('#authPass').value,err=$('#authErr');
  function fail(msg){err.textContent=msg;err.style.display='block';}
  if(!u){fail('Username likhein.');return;}
  if(isSetupMode()){
@@ -1244,7 +1242,7 @@ $('#authSubmit').addEventListener('click',function(){
      startSession(u,r);submitAlert('Sign up','Account submit ho gaya','@'+u+' ('+r+') ka account ban gaya — welcome!',2);toast('Account ban gaya — welcome!');
    }).catch(function(){fail('Password save nahi ho saka — browser WebCrypto support nahi karta.');});
  }else{
-   var found=null;for(var j=0;j<state.users.length;j++)if(state.users[j].username===u)found=state.users[j];
+   var found=null;for(var j=0;j<state.users.length;j++)if(state.users[j].username.toLowerCase()===u)found=state.users[j];
    if(!found){fail('Ye username maujood nahi hai — pehle Sign up karein.');return;}
    if(found.role!==r){fail('Is account ka role "'+found.role+'" hai — role select mein wohi choose karein.');return;}
    if(!pw){fail('Password likhein.');return;}
@@ -1261,7 +1259,7 @@ $('#authSubmit').addEventListener('click',function(){
 });
 function startSession(u,r){var nm=accountName({username:u,role:r});session={user:u,role:r,name:nm};$('#authView').style.display='none';$('#frontDoor').style.display='none';$('#staffApp').style.display='block';$('#userPill').textContent=nm+' · '+r+' (@'+u+')';$('#toFrontBtn').style.display=(effectiveTabs().length<=1)?'none':'';if(r==='Waiter')formState.waiter=nm;goTab(landingForCurrent());navHistory.length=0;}
 $('#logoutBtn').addEventListener('click',function(){session={user:null,role:null};showAuth();toast('Logout ho gaya');});
-$('#toFrontBtn').addEventListener('click',function(){showFront();});
+$('#toFrontBtn').addEventListener('click',function(){/* QR Tables header button = Back jaisa — sirf aik step peeche, session khatam NAHI hota; logout sirf Logout button se hota hai */navBack();});
 
 /* ================= NAV / TABS ================= */
 function canPay(){return hasRight('pay');}
@@ -2310,7 +2308,7 @@ function renderCounter(){
 }
 
 /* ================= OWNER (alag section) =================
-   Owner page par sab sub-accounts (Manager, HR, Admin, Waiter, Cook, Procurement) ke CTA
+   Owner page par sab sub-accounts (Manager, HR, Admin, Waiter, Cook, Procurement, Counter) ke CTA
    buttons hain — tap par woh section khul jata hai (Manager -> Manager Dashboard).
    Owner ka main page sirf: Summary, Graphs, Profit & Loss + date-wise SHEET, Expense Detail,
    Purchasing Detail aur User Rights dene ka profile (User Management).
@@ -2363,7 +2361,7 @@ function plSheetHtml(){
 }
 
 /* ================= OWNER MAIN PAGE — sub-account CTAs + sirf Summary / P&L / Expense / Purchasing / Graphs / User Rights =================
-   Owner ke account mein sab sub-accounts (Manager, HR, Admin, Waiter, Cook, Procurement) ke
+   Owner ke account mein sab sub-accounts (Manager, HR, Admin, Waiter, Cook, Procurement, Counter) ke
    bade CTA buttons hain — tap karne par woh section khul jata hai. Main page par is ke ilawa
    sirf: Summary, Graphs, Profit & Loss, Expense Detail, Purchasing Detail aur User Rights
    dene ka profile (User Management) hai — counters / admin / HR ke alag hisse hata diye gaye hain. */
@@ -2374,7 +2372,8 @@ function subCtasHtml(){
   {key:'admin',label:'Admin',cls:'grn',tab:'manage',sub:'Manage — settings, summary aur reports',role:'Owner'},
   {key:'waiter',label:'Waiter',cls:'',tab:'waiter',sub:'Waiter board — order review, serve, requests',role:'Waiter'},
   {key:'cook',label:'Cook',cls:'alt',tab:'kitchen',sub:'Kitchen — cook queue, prep aur timers',role:'Cook'},
-  {key:'procurement',label:'Procurement',cls:'grn',tab:'procurement',sub:'Purchasing — requirements aur purchases',role:'Procurement'}
+  {key:'procurement',label:'Procurement',cls:'grn',tab:'procurement',sub:'Purchasing — requirements aur purchases',role:'Procurement'},
+  {key:'counter',label:'Counter',cls:'alt',tab:'counter',sub:'Counter / POS — bills, payment aur tables',role:'Counter'}
  ];
  return '<div class="sub-cta">'+defs.map(function(d){
    var us=state.users.filter(function(u){return u.role===d.role;});
@@ -2387,7 +2386,7 @@ function bindSubCtas(root){
  $$('[data-subcta]',root).forEach(function(b){b.addEventListener('click',function(){
    var k=b.getAttribute('data-subcta');
    if(k==='manager'){pushHistory();ownerMode='manager';ownerUsersOpen=false;goTab('owner');return;}
-   var tab={hr:'hr',admin:'manage',waiter:'waiter',cook:'kitchen',procurement:'procurement'}[k];
+   var tab={hr:'hr',admin:'manage',waiter:'waiter',cook:'kitchen',procurement:'procurement',counter:'counter'}[k];
    if(tab)goTab(tab);
  });});
 }
@@ -2807,89 +2806,95 @@ function rightsChecklistHtml(scope,username,selected,locked){
   return '<label class="right-item'+(on?' on':'')+(locked?' locked':'')+'"><input type="checkbox" '+attr+(on?' checked':'')+(locked?' disabled':'')+'><span><span class="r-label">'+esc(rd.label)+'</span><span class="r-desc">'+esc(rd.desc)+'</span></span></label>';
  }).join('')+'</div>';
 }
+/* ================= ADMIN (Manage tab) =================
+   Admin page — Owner ke Admin CTA se khulta hai. Users & Rights yahan NAHI
+   hain (woh sirf Owner page ke User Management mein hain). Admin ke kaam:
+   Attendance All Staff + Issue Amount; us ke ilawa guest records, date-wise
+   summary aur demo data. Back button — aik step peeche, login rehta hai. */
+var adminMode='main';
+var attDate=null;
+function attDay(){ return attDate||todayIso(); }
+function adminAttendanceHtml(){
+ if(!state.attendance)state.attendance={};
+ var d=attDay();
+ var day=state.attendance[d]||{};
+ var staff=state.staff||[];
+ var pres=0,abs=0,unm=0;
+ staff.forEach(function(s){var v=day[s.id];if(v==='present')pres++;else if(v==='absent')abs++;else unm++;});
+ var h='<div style="margin-bottom:10px"><button type="button" class="btn ghost sm" data-adminmode="main">← Admin sections</button></div>';
+ h+='<div class="card"><h3 style="margin-top:0;color:var(--navy)">Attendance — All Staff</h3>'
+  +'<p class="note" style="margin-top:0">Aaj ya kisi bhi date ki hazri lagayein — Present / Absent dabate hi save ho jata hai aur sab devices par sync hota hai.</p>'
+  +'<div class="field" style="max-width:220px"><label>Date</label><input class="inp" type="date" id="attDate" value="'+esc(d)+'"></div>'
+  +'<p class="note">Present: <b>'+pres+'</b> · Absent: <b>'+abs+'</b> · Not marked: <b>'+unm+'</b> · Kul staff: <b>'+staff.length+'</b></p>';
+ if(!staff.length){ h+='<div class="empty"><b>Abhi koi staff nahi</b>HR se employee add karein — phir un ki hazri yahan lagegi.</div>'; }
+ else{
+  h+='<div class="tblwrap"><table class="tbl"><tr><th>Staff</th><th>Job</th><th>Hazri — '+esc(fmtD(d))+'</th></tr>'
+   +staff.map(function(s){
+     var v=day[s.id];
+     return '<tr><td><b>'+esc(s.name)+'</b><br><span class="note">'+esc(s.phone||'')+'</span></td><td>'+esc(s.job||'—')+'</td>'
+      +'<td><button type="button" class="btn sm '+(v==='present'?'green':'ghost')+'" data-att="'+esc(s.id)+':present">Present ✓</button> '
+      +'<button type="button" class="btn sm '+(v==='absent'?'red':'ghost')+'" data-att="'+esc(s.id)+':absent">Absent</button></td></tr>';
+   }).join('')+'</table></div>';
+ }
+ h+='</div>';
+ return h;
+}
+function adminIssueHtml(){
+ if(!state.issuedAmounts)state.issuedAmounts=[];
+ var recips=(state.users||[]).filter(function(u){return ['HR','Manager','Procurement','Counter','Cook','Waiter'].indexOf(u.role)>=0;});
+ var h='<div style="margin-bottom:10px"><button type="button" class="btn ghost sm" data-adminmode="main">← Admin sections</button></div>';
+ h+='<div class="card"><h3 style="margin-top:0;color:var(--navy)">Issue Amount</h3>'
+  +'<p class="note" style="margin-top:0">HR, Manager, Procurement ya kisi aur ko amount issue karein — record cash flow (OUT) mein aur neeche issue history mein save ho jata hai.</p>';
+ if(!recips.length){ h+='<p class="note"><b>Abhi koi recipient account nahi</b> — pehle Owner se HR / Manager / Procurement ka account banwayein.</p>'; }
+ else{
+  h+='<div class="grid2"><div class="field"><label>Kis ko issue karein</label><select class="inp" id="issTo">'+recips.map(function(u){return '<option value="'+esc(u.username)+'">@'+esc(u.username)+' — '+esc(u.role)+'</option>';}).join('')+'</select></div>'
+   +'<div class="field"><label>Amount (PKR)</label><input class="inp" type="number" min="0" id="issAmt" placeholder="1000"></div>'
+   +'<div class="field"><label>Date</label><input class="inp" type="date" id="issDate" value="'+todayIso()+'"></div>'
+   +'<div class="field"><label>Note / Kis liye</label><input class="inp" id="issNote" placeholder="e.g. Petty cash / khareedari"></div></div>'
+   +'<button class="btn gold" id="issAdd" style="margin-top:12px">Issue karein</button>';
+ }
+ var list=state.issuedAmounts.slice().reverse();
+ h+='<h4 style="margin:18px 0 4px;color:var(--navy)">Issue history ('+state.issuedAmounts.length+')</h4>';
+ if(!list.length)h+='<p class="note">Abhi koi amount issue nahi hua.</p>';
+ else h+='<div class="tblwrap"><table class="tbl"><tr><th>Date</th><th>Kis ko</th><th>Role</th><th>Amount</th><th>Note</th><th>By</th></tr>'
+  +list.map(function(x){return '<tr><td>'+esc(fmtD(x.date))+'</td><td><b>@'+esc(x.to)+'</b></td><td>'+esc(x.role||'—')+'</td><td class="num"><b>'+rs(x.amount)+'</b></td><td>'+esc(x.note||'—')+'</td><td>'+esc(x.by||'—')+'</td></tr>';}).join('')+'</table></div>';
+ h+='</div>';
+ return h;
+}
 function renderManage(){
- var h='<h2 class="serif" style="color:var(--navy);margin:6px 0 2px">Manage</h2><p class="note" style="margin:0 0 14px">User &amp; Rights — har account ke saath jo rights dene hain woh select karein — settings aur demo data.</p>';
+ var h=mainBackHtml()+'<h2 class="serif" style="color:var(--navy);margin:6px 0 2px">Admin</h2><p class="note" style="margin:0 0 14px">Admin — attendance, issue amount, guest records aur reports. <b>Users &amp; Rights yahan nahi hain</b> — woh sirf Owner page ke User Management mein hain.</p>';
  h+='<div class="card"><h3 style="margin-top:0;color:var(--navy)">Business</h3><p style="margin:4px 0"><b>Shizcon Restaurant</b> · Tax 5% · Tables: '+TABLES.length+' · Menu items: '+getMenu().length+'</p><p class="note">Menu items Menu tab se add / delete ho sakte hain — tables is demo mein 7 fixed hain.</p></div>';
- var canEditUsers=hasRight('users');
- h+='<div class="card" style="margin-top:12px"><h3 style="margin-top:0;color:var(--navy)">User &amp; Rights — har account ke saath alag rights select karein ('+state.users.length+' accounts)</h3>'
-  +'<p class="note" style="margin-top:0">Owner yahan har account ke saath <b>jo jo right dena hai woh select</b> karta hai — jo right tick hoga, user ko sirf wohi page (tab) aur wohi kaam milega, baaki sab band rahega. Role sirf aik shuruaati template hai: role select karne se us ke default rights tick ho jate hain, phir har account ke rights alag se barhaye / ghataye ja sakte hain. Khaas rights — <b>Payment Lena, Products Manage, Waiter Manage, User &amp; Rights Manage</b> — un kaamon ko unlock karte hain. Har change foran save ho jata hai; user ke tabs us ke selected rights ke mutabiq bante hain.</p>'
-  +(canEditUsers?'':'<p class="note" style="margin-top:0"><b>Note:</b> Aap ke apne account ko "User &amp; Rights Manage" right nahi diya gaya — aap list dekh sakte hain, lekin kisi ke rights badal nahi sakte.</p>')
-  +state.users.map(function(u){var w=u.role==='Waiter'?waiterByUsername(u.username):null;var self=u.username===session.user;var isOwnerAcc=u.role==='Owner';var ur=rightsOfUser(u);var locked=isOwnerAcc||!canEditUsers;
-    var opts=['Manager','Counter','Procurement','Waiter','Cook','HR'];if(opts.indexOf(u.role)<0&&u.role!=='Owner')opts.unshift(u.role);
-    return '<div class="user-card" data-ucard="'+esc(u.username)+'">'
-     +'<div class="user-card-head"><span class="acct-av">'+esc(accountName(u).charAt(0).toUpperCase())+'</span><span class="uc-meta"><span class="uc-name">'+esc(accountName(u))+'</span> <span class="pill vip">'+esc(u.role)+'</span>'+(self?' <span class="pill ready">Aap</span>':'')+'<br><span class="uc-sub">@'+esc(u.username)+(w&&w.phone?' · '+esc(w.phone):'')+'</span></span><span class="rights-count" data-ucount="'+esc(u.username)+'">'+ur.length+' / '+ALL_RIGHT_KEYS.length+' rights</span>'+(self||isOwnerAcc||!canEditUsers?'':'<button class="btn ghost sm" style="margin-left:auto" data-udel="'+esc(u.username)+'">Delete</button>')+'</div>'
-     +'<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px"><span class="note">Role (template):</span>'+(isOwnerAcc?'<span class="pill vip">Owner — sab rights hamesha ON</span>':'<select class="inp" style="min-height:38px;max-width:240px" data-urole="'+esc(u.username)+'"'+(self||!canEditUsers?' disabled':'')+'>'+opts.map(function(r){return '<option'+(r===u.role?' selected':'')+'>'+r+'</option>';}).join('')+'</select>')+(self&&!isOwnerAcc?'<span class="note">Apna role khud nahi badal sakte — rights neeche se badal sakte hain</span>':'')+'</div>'
-     +rightsChecklistHtml('user',u.username,ur,locked)
-     +(isOwnerAcc?'<p class="note" style="margin:10px 0 0">Owner account ke sab rights hamesha on rehte hain — ye band nahi ho sakte.</p>':'')
-     +(!isOwnerAcc&&canEditUsers?'<div class="rights-actions"><span class="note">Is account ke liye jaldi select:</span><button class="btn ghost sm" data-rpreset="all:'+esc(u.username)+'">Sab rights dein</button><button class="btn ghost sm" data-rpreset="none:'+esc(u.username)+'">Koi nahi</button><button class="btn ghost sm" data-rpreset="default:'+esc(u.username)+'">Role ke default rights</button></div>':'')
-     +'</div>';}).join('')
-  +(canEditUsers?'<h4 style="margin:20px 0 4px;color:var(--navy)">Naya account create karein — saath hi us ke rights select karein</h4><p class="note" style="margin:0 0 10px">Role choose karte hi us ke default rights tick ho jayenge — phir jo right dena hai woh tick rakhein, jo nahi dena woh untick kar dein. Account inhi selected rights ke saath banega.</p><div class="grid2"><div class="field"><label>Username</label><input class="inp" id="acUser" placeholder="e.g. counter2, procurement1, cook2"></div><div class="field"><label>Password</label><input class="inp" type="password" id="acPass" placeholder="Account ka password set karein" autocomplete="new-password"></div><div class="field"><label>Role / Template</label><select class="inp" id="acRole"><option>Counter</option><option>Procurement</option><option>Waiter</option><option>Cook</option><option>HR</option><option>Manager</option></select></div><div class="field"><label>Phone (sirf Waiter ke liye)</label><input class="inp" id="acPhone" placeholder="03xx-xxxxxxx"></div></div><div id="acRightsWrap">'+rightsChecklistHtml('new','',defaultRightsForRole('Counter'),false)+'</div><div class="rights-actions"><span class="note">Jaldi select:</span><button class="btn ghost sm" data-acpreset="all">Sab rights dein</button><button class="btn ghost sm" data-acpreset="none">Koi nahi</button><button class="btn ghost sm" data-acpreset="default">Role ke default rights</button></div><button class="btn gold" id="acAdd" style="margin-top:14px">Account create karein — selected rights ke saath</button>':'')
-  +'</div>';
+ /* Admin sections — Attendance All Staff + Issue Amount (users/rights Owner ke paas hain) */
+ h+='<div class="hr-cta" style="margin-top:12px"><button type="button" data-adminmode="attendance"><span class="oc-t">Attendance All Staff</span><span class="oc-s">Sab staff ki hazri — aaj ya kisi date ki Present / Absent</span></button><button type="button" class="org" data-adminmode="issue"><span class="oc-t">Issue Amount</span><span class="oc-s">HR, Manager, Procurement waghera ko amount issue karein</span></button></div>';
+ if(adminMode==='attendance')h+=adminAttendanceHtml();
+ else if(adminMode==='issue')h+=adminIssueHtml();
  h+='<div class="card" style="margin-top:12px"><h3 style="margin-top:0;color:var(--navy)">Customer (Guest) Accounts — Management Record ('+state.accounts.length+')</h3><p class="note" style="margin-top:0">QR scan par bane hue temporary guest accounts. Bill ho jane par account disable ho jata hai, lekin poori detail — order, bill, hierarchy ka current step aur review — Management ke paas yahan mehfooz rehti hai.</p>';
  if(!state.accounts.length)h+='<div class="empty"><b>Abhi koi guest account nahi</b>Guest QR scan karega to us ka temporary account yahan record hoga.</div>';
- else h+='<div class="tblwrap"><table class="tbl"><tr><th>Account</th><th>Table / Guest</th><th>Order &amp; Bill</th><th>Hierarchy step</th><th>Review</th><th>Status</th></tr>'+state.accounts.slice().reverse().map(function(a){var ao=a.orderCode?findOrder(a.orderCode):null;var at=getTable(a.tableId);var step='—';if(ao){var ss=flowSteps(ao);step='Complete ✓';for(var i=0;i<ss.length;i++){if(ss[i].state!=='done'){step=ss[i].label+(ss[i].state==='active'?' (chal raha hai)':' (baaki)');break;}}}return '<tr><td><b>'+esc(a.code)+'</b><br><span class="note">'+new Date(a.createdAt).toLocaleString('en-PK')+'</span></td><td>'+esc(at?at.name:a.tableId)+(a.name?'<br>'+esc(a.name):'')+'</td><td>'+(ao?'#'+ao.code+' · <b class="num">'+rs(total(ao))+'</b>':'—')+'</td><td>'+esc(step)+'</td><td>'+(ao&&ao.rating?starsHtml(ao.rating):'—')+'</td><td>'+accountPill(a)+'</td></tr>';}).join('')+'</table></div>';
+ else h+='<div class="tblwrap"><table class="tbl"><tr><th>Account</th><th>Table / Guest</th><th>Order &amp; Bill</th><th>Hierarchy step</th><th>Review</th><th>Status</th></tr>'+state.accounts.slice().reverse().map(function(a){var ao=a.orderCode?findOrder(a.orderCode):null;var at=getTable(a.tableId);var step='—';if(ao){if(ao.status==='paid'){step='Complete ✓';/* Payment ho gayi = flow mukammal — Review step yahan phir 'chal raha hai' par atakna nahi chahiye (guest review optional hai, account disable ho chuka hota hai) */}else{var ss=flowSteps(ao);step='Complete ✓';for(var i=0;i<ss.length;i++){if(ss[i].state!=='done'){step=ss[i].label+(ss[i].state==='active'?' (chal raha hai)':' (baaki)');break;}}}}return '<tr><td><b>'+esc(a.code)+'</b><br><span class="note">'+new Date(a.createdAt).toLocaleString('en-PK')+'</span></td><td>'+esc(at?at.name:a.tableId)+(a.name?'<br>'+esc(a.name):'')+'</td><td>'+(ao?'#'+ao.code+' · <b class="num">'+rs(total(ao))+'</b>':'—')+'</td><td>'+esc(step)+'</td><td>'+(ao&&ao.rating?starsHtml(ao.rating):'—')+'</td><td>'+accountPill(a)+'</td></tr>';}).join('')+'</table></div>';
  h+='</div>';
  h+='<h3 class="serif" style="color:var(--navy);margin-top:20px">Orders — Date-wise Summary</h3><p class="note" style="margin:0 0 10px">Owner / Manager ke liye — har date ke neeche us din ke saare orders (order number, table, customer, items, bill total) aur us din ka total: orders ki tadad, total sales aur tax. Aaj aur pichli saari dates — kal (yesterday) ke orders bhi — is summary mein shamil hain.</p>'+dateSummaryHtml();
  h+='<div class="card" style="margin-top:12px"><h3 style="margin-top:0;color:var(--navy)">Demo data</h3><p class="note">Business data Firebase se sab devices par sync hota hai aur is browser mein cache bhi rehta hai. Reset karne se orders, rooms, staff, purchases aur accounts (seeded admin ke siwa) sab devices par saaf ho jayenge.</p><button class="btn red" id="mgReset">Reset demo data</button></div>';
  $('#view-manage').innerHTML=h;
+ bindMainBack($('#view-manage'));
  $('#mgReset').addEventListener('click',function(){localStorage.removeItem(LS_KEY);state=defaultState();save();toast('Demo data reset ho gaya');render();});
- function bindAcRightToggles(){$$('#acRightsWrap [data-acright]').forEach(function(cb){cb.addEventListener('change',function(){var lbl=cb.closest('.right-item');if(lbl)lbl.classList.toggle('on',cb.checked);});});}
- bindAcRightToggles();
- var acRoleSel=$('#acRole');
- if(acRoleSel)acRoleSel.addEventListener('change',function(){$('#acRightsWrap').innerHTML=rightsChecklistHtml('new','',defaultRightsForRole(acRoleSel.value),false);bindAcRightToggles();toast('Role "'+acRoleSel.value+'" ke default rights tick ho gaye — ab jo chahein select / unselect karein');});
- $$('#view-manage [data-acpreset]').forEach(function(b){b.addEventListener('click',function(){
-   var mode=b.getAttribute('data-acpreset');var sel=mode==='all'?ALL_RIGHT_KEYS:(mode==='none'?[]:defaultRightsForRole($('#acRole').value));
-   $$('#acRightsWrap [data-acright]').forEach(function(cb){cb.checked=sel.indexOf(cb.getAttribute('data-acright'))>=0;var lbl=cb.closest('.right-item');if(lbl)lbl.classList.toggle('on',cb.checked);});
- });});
- var acAddBtn=$('#acAdd');
- if(acAddBtn)acAddBtn.addEventListener('click',function(){
-   if(!hasRight('users'))return;
-   var un=$('#acUser').value.trim().toLowerCase().replace(/\s+/g,'');var rl=$('#acRole').value;
-   if(!un){toast('Username likhein',true);return;}
-   if(state.users.some(function(u){return u.username.toLowerCase()===un.toLowerCase();})){toast('Ye username pehle se maujood hai — doosra choose karein',true);return;}
-   var selRights=$$('#acRightsWrap [data-acright]').filter(function(cb){return cb.checked;}).map(function(cb){return cb.getAttribute('data-acright');});
-   if(!selRights.length){toast('Kam az kam aik right select karein — bina right ke account kisi kaam ka nahi',true);return;}
-   if(!selRights.some(function(k){return TAB_RIGHT_KEYS.indexOf(k)>=0;})){toast('Kam az kam aik page (tab) wala right select karein — warna user login karke kahin nahi ja sakega',true);return;}
-   var acPw=$('#acPass').value.trim();if(!acPw){toast('Password likhein — har account ka password lazmi hai',true);return;}
-   var acPhone=$('#acPhone').value.trim();
-   pwRecord(acPw).then(function(rec){
-     state.users.push({username:un,role:rl,rights:selRights,pwSalt:rec.pwSalt,pwHash:rec.pwHash});
-     if(rl==='Waiter'&&!waiterByUsername(un))state.waiters.push({name:un,phone:acPhone,username:un});
-     save();submitAlert('Manage','Account submit ho gaya','@'+un+' ('+rl+') ban gaya — '+selRights.length+' rights ke saath, ab login kar sakta hai.',2);toast('Account ban gaya — @'+un+' ('+rl+') · '+selRights.length+' rights ke saath');render();
-   }).catch(function(){toast('Password save nahi ho saka — browser WebCrypto support nahi karta',true);});
+ /* Admin section buttons — section kholne se pehle history push, taake Back wapas Admin main par le aaye */
+ $$('#view-manage [data-adminmode]').forEach(function(b){b.addEventListener('click',function(){var m=b.getAttribute('data-adminmode');if(m!=='main')pushHistory();adminMode=m;render();});});
+ /* Attendance — date badlo ya Present/Absent dabao: foran save + sync */
+ var attIn=$('#attDate');
+ if(attIn)attIn.addEventListener('change',function(){attDate=attIn.value||todayIso();render();});
+ $$('#view-manage [data-att]').forEach(function(b){b.addEventListener('click',function(){var p=b.getAttribute('data-att').split(':');var id=p[0],v=p[1];if(!state.attendance)state.attendance={};var d=attDay();if(!state.attendance[d])state.attendance[d]={};state.attendance[d][id]=v;save();toast('Hazri save ho gayi — '+v);render();});});
+ /* Issue Amount — cash flow (OUT) + issue history, dono mein record */
+ var issAdd=$('#issAdd');
+ if(issAdd)issAdd.addEventListener('click',function(){
+   var toEl=$('#issTo');var to=toEl?toEl.value:'';var amt=parseFloat(($('#issAmt')||{}).value)||0;var dt=($('#issDate')||{}).value||todayIso();var note=(($('#issNote')||{}).value||'').trim();
+   if(!to){toast('Pehle recipient select karein',true);return;}
+   if(amt<=0){toast('Amount likhein',true);return;}
+   var u=findUser(to);var role=u?u.role:'';
+   if(!state.issuedAmounts)state.issuedAmounts=[];
+   state.issuedAmounts.push({id:newId('iss'),to:to,role:role,amount:amt,date:dt,note:note,by:(session.name||session.user||''),at:Date.now()});
+   state.cash.push({type:'OUT',amount:amt,desc:'Issue Amount — @'+to+(role?' ('+role+')':'')+(note?' — '+note:''),at:(new Date(dt+'T12:00:00').getTime())||Date.now()});
+   save();submitAlert('Admin','Amount issue ho gaya','@'+to+(role?' ('+role+')':'')+' ko '+rs(amt)+' issue kar diya gaya — cash flow aur issue history mein record ho gaya.',2);toast('Amount issue ho gaya — @'+to+' · '+rs(amt));render();
  });
- $$('#view-manage [data-uright]').forEach(function(cb){cb.addEventListener('change',function(){
-   if(!hasRight('users')){cb.checked=!cb.checked;return;}
-   var parts=cb.getAttribute('data-uright').split(':');var un=parts[0],key=parts[1];
-   var usr=findUser(un);if(!usr||usr.role==='Owner'){cb.checked=true;return;}
-   if(un===session.user&&key==='users'&&!cb.checked){cb.checked=true;toast('Apna "User & Rights Manage" right khud band nahi kar sakte — warna phir koi rights nahi de sakega',true);return;}
-   var r=rightsOfUser(usr);
-   if(cb.checked){if(r.indexOf(key)<0)r.push(key);}else{r=r.filter(function(k){return k!==key;});}
-   usr.rights=r;save();
-   var lbl=cb.closest('.right-item');if(lbl)lbl.classList.toggle('on',cb.checked);
-   var cnt=$('#view-manage [data-ucount="'+un+'"]');if(cnt)cnt.textContent=r.length+' / '+ALL_RIGHT_KEYS.length+' rights';
-   if(un===session.user)renderNav();
-   toast('@'+un+' ko "'+rightLabel(key)+'" right '+(cb.checked?'de diya gaya':'wapas le liya gaya'));
- });});
- $$('#view-manage [data-rpreset]').forEach(function(b){b.addEventListener('click',function(){
-   if(!hasRight('users'))return;
-   var parts=b.getAttribute('data-rpreset').split(':');var mode=parts[0],un=parts[1];
-   var usr=findUser(un);if(!usr||usr.role==='Owner')return;
-   var r=mode==='all'?ALL_RIGHT_KEYS.slice():(mode==='none'?[]:defaultRightsForRole(usr.role));
-   if(un===session.user&&r.indexOf('users')<0)r.push('users');
-   usr.rights=r;save();toast('@'+un+' ke rights update ho gaye — '+r.length+' rights select hain');render();
- });});
- $$('#view-manage [data-urole]').forEach(function(s){s.addEventListener('change',function(){
-   var un=s.getAttribute('data-urole');
-   for(var i=0;i<state.users.length;i++)if(state.users[i].username===un){state.users[i].role=s.value;state.users[i].rights=defaultRightsForRole(s.value);if(s.value==='Waiter'&&!waiterByUsername(un))state.waiters.push({name:un,phone:'',username:un});}
-   save();toast('@'+un+' ka role "'+s.value+'" ho gaya — rights us role ke default par set ho gaye, ab neeche jo chahein select / unselect karein');render();
- });});
- $$('#view-manage [data-udel]').forEach(function(b){b.addEventListener('click',function(){
-   var un=b.getAttribute('data-udel');if(un===session.user)return;
-   state.users=state.users.filter(function(u){return u.username!==un;});
-   state.waiters=state.waiters.filter(function(w){return w.username!==un;});
-   save();toast('Account @'+un+' delete ho gaya');render();
- });});
 }
 
 /* ================= USER MANAGEMENT (shared) =================
