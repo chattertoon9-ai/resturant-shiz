@@ -2506,6 +2506,7 @@ function renderOwner(){
   var mh='<button class="btn orange" data-ownback>← Back — Owner / Manager</button>';
   mh+='<h2 class="serif" style="color:var(--navy);margin:10px 0 2px">Manager Dashboard</h2><p class="note" style="margin:0">Manager ka executive dashboard — aaj ki kamai, 7 din ki sales, top items, order mix aur occupancy.</p>';
   mh+=execDashboardHtml();
+  mh+=receivedAmountsHtml();
   view.innerHTML=mh;
   view.querySelector('[data-ownback]').addEventListener('click',function(){navBack();});
   return;
@@ -2710,6 +2711,7 @@ function renderProcurement(){
     :isProc?'Aap ka Procurement account (@'+esc(session.user)+') — Owner, Manager aur Cook ki bheji hui requirements yahan aati hain — vendor aur amount ke saath purchase final karein, status khud update ho jayega.'
     :'Purchasing ka poora hisaab aik jagah — requirements Procurement account ko bhejein, purchase honay par status yahin update ho jayega.')+'</p>';
  h+='<div class="stats"><div class="stat hero"><div class="k">Kul kharcha (purchases)</div><div class="v num">'+rs(tot)+'</div></div><div class="stat"><div class="k">Pending requirements</div><div class="v num">'+pendN+'</div></div><div class="stat"><div class="k">Purchased</div><div class="v num">'+boughtN+'</div></div><div class="stat"><div class="k">Vendors</div><div class="v num">'+vendN+'</div></div></div>';
+ h+=receivedAmountsHtml();
  h+='<div class="card" style="margin-bottom:14px"><h3 style="margin:0;color:var(--navy)">Procurement Account</h3><p class="note" style="margin:4px 0 0">Purchasing ka kaam <b>Procurement account</b> se hota hai — Admin (Owner) ki jagah yehi dedicated account requirements receive karke purchases final karta hai.</p>'
   +(procAcc.length?'<div class="my-rights">'+procAcc.map(function(u){return '<span class="mr on">✓ @'+esc(u.username)+' · '+esc(u.role)+(u.username===session.user?' · Aap':'')+'</span>';}).join('')+'</div>':'<p class="note" style="margin:6px 0 0">Abhi koi Procurement account nahi — Owner Manage → User &amp; Rights se "Procurement" role ka account banayein.</p>')
   +(hasRight('users')?'<p class="note" style="margin:8px 0 0">Naya Procurement account banana ho to <b>Manage → User &amp; Rights</b> mein ja kar role "Procurement" select karke account create karein.</p>':'')
@@ -2838,6 +2840,20 @@ function adminAttendanceHtml(){
  }
  h+='</div>';
  return h;
+}
+/* Amounts issued TO the logged-in user — Admin ke Issue Amount ka
+   recipient side. Pehle sirf Admin ki issue history mein dikhta tha,
+   is liye Manager / Procurement ko kuch nazar nahi aata tha. */
+function receivedAmountsHtml(){
+ if(!state.issuedAmounts)state.issuedAmounts=[];
+ var mine=state.issuedAmounts.filter(function(x){return x.to===session.user;});
+ var total=mine.reduce(function(a,x){return a+(+x.amount||0);},0);
+ var h='<div class="card" style="margin:14px 0"><h3 style="margin:0;color:var(--navy)">Mujhe Mile Hue Amounts — Admin se ('+mine.length+')</h3>'
+  +'<p class="note" style="margin:4px 0 0">Admin ne aap (@'+esc(session.user||'')+') ko jo amounts issue kiye — kul <b class="num">'+rs(total)+'</b>.</p>';
+ if(!mine.length)h+='<div class="empty"><b>Abhi koi amount nahi mila</b>Admin Issue Amount se amount issue karega to woh yahan dikhega.</div>';
+ else h+='<div class="tblwrap"><table class="tbl"><tr><th>Date</th><th>Amount</th><th>Note</th><th>By</th></tr>'
+  +mine.slice().reverse().map(function(x){return '<tr><td>'+esc(fmtD(x.date))+'</td><td class="num"><b>'+rs(x.amount)+'</b></td><td>'+esc(x.note||'—')+'</td><td>'+esc(x.by||'—')+'</td></tr>';}).join('')+'</table></div>';
+ return h+'</div>';
 }
 function adminIssueHtml(){
  if(!state.issuedAmounts)state.issuedAmounts=[];
