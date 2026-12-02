@@ -403,6 +403,21 @@ nav.main button.active{background:var(--pos-orange);color:#fff;border-color:var(
 .cpos-left{background:var(--pos-panel);border:1.5px solid var(--line);border-radius:16px;padding:14px;box-shadow:var(--shadow)}
 @media(min-width:920px){.cpos-left{position:sticky;top:14px}}
 .cpos-left .pos-add-list{grid-template-columns:1fr;max-height:300px}
+/* Dine-in photo menu — left panel mein 12 dishes, photo + price + qty */
+.dine-menu-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.dine-dish{background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden;display:flex;flex-direction:column}
+.dine-dish img{width:100%;height:76px;object-fit:cover;display:block}
+.dine-dish .dd-b{padding:7px 8px 8px;display:flex;flex-direction:column;gap:4px;flex:1}
+.dine-dish .dd-n{font-weight:800;font-size:12.5px;line-height:1.25}
+.dine-dish .dd-p{font-size:12px;color:var(--dim);font-weight:700}
+.dine-dish .dd-row{display:flex;align-items:center;gap:6px;margin-top:auto}
+.dine-dish .dd-qty{min-width:22px;text-align:center;font-weight:800;font-size:13px}
+.dine-dish .dd-add{margin-left:auto;width:30px;height:30px;min-height:30px;border:0;border-radius:8px;background:var(--pos-orange);color:#fff;font-size:17px;font-weight:800;line-height:1;padding:0;cursor:pointer}
+.dine-dish .dd-dec{width:28px;height:30px;min-height:30px;border:1px solid var(--line);border-radius:8px;background:#fff;font-size:16px;font-weight:800;line-height:1;padding:0;cursor:pointer}
+/* Reservation items popup — volume (kg) control */
+.vol-ctrl{display:inline-flex;align-items:center;gap:4px;background:#FFF7ED;border:1px dashed var(--line);border-radius:8px;padding:2px 4px}
+.vol-ctrl button{width:28px;height:28px;min-height:28px;border:1px solid var(--line);border-radius:6px;background:#fff;font-size:15px;font-weight:800;line-height:1;padding:0;cursor:pointer}
+.vol-ctrl .vol-v{min-width:56px;text-align:center;font-weight:800;font-size:12.5px}
 .cpos-sec h4{margin:0 0 9px;font-size:12.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--dim)}
 .cpos-sec+.cpos-sec{margin-top:18px;border-top:1px solid var(--line);padding-top:14px}
 .ctab-list{display:flex;flex-direction:column;gap:7px}
@@ -624,6 +639,7 @@ button.role-card .rc-open{display:inline-block;margin-top:8px;font-weight:800;fo
       <h2 style="margin:0 0 4px;color:var(--navy)" data-i18n="printHead">Table QR Sheet</h2>
       <p class="note" data-i18n="printSub">Sab tables ke QR aik sheet mein — print karne ke liye apne browser ya phone ke menu se Print choose karein, har table ka QR alag page par aayega.</p>
       <button class="btn gold" id="qrSheetBtn" style="margin-top:10px" data-i18n="printBtn">QR sheet kholein</button>
+      <button class="btn ghost" id="qrAddBtn" style="margin-top:10px;margin-left:8px">+ QR Add karein</button>
     </div>
     <p style="text-align:center;margin-top:18px"><button class="btn ghost sm" id="resetDemoBtn">Reset demo data</button></p>
   </div>
@@ -853,7 +869,7 @@ function seedStaff(){
    salaryPayments:[]}
  ];
 }
-function defaultState(){return {users:[],orders:[],rooms:[],reservations:[],staff:seedStaff(),staffSeeded:true,waiters:JSON.parse(JSON.stringify(SEED_WAITERS)),purchases:[],reqs:[],cash:[],seq:1001,acctSeq:5001,accounts:[],attendance:{},issuedAmounts:[],menuItems:JSON.parse(JSON.stringify(DEFAULT_MENU))};}
+function defaultState(){return {users:[],orders:[],rooms:[],reservations:[],staff:seedStaff(),staffSeeded:true,waiters:JSON.parse(JSON.stringify(SEED_WAITERS)),purchases:[],reqs:[],cash:[],seq:1001,acctSeq:5001,accounts:[],attendance:{},issuedAmounts:[],checkoutSummaries:[],customQrs:[],decoItems:[],menuItems:JSON.parse(JSON.stringify(DEFAULT_MENU))};}
 var state;
 try{ state=JSON.parse(localStorage.getItem(LS_KEY))||defaultState(); }catch(e){ state=defaultState(); }
 if(!state.users||!state.users.length) state.users=defaultState().users;
@@ -879,7 +895,7 @@ state.users.forEach(function(u){if(u.role==='HR & Admin'||u.role==='Admin and HR
 if(!state.staff)state.staff=[];
 state.staff.forEach(function(s){if(!s.id)s.id=newId('emp');if(typeof s.joining==='undefined')s.joining='';if(!s.advances)s.advances=[];if(!s.salaryPayments)s.salaryPayments=[];});
 if(!state.staffSeeded){if(!state.staff.length)state.staff=seedStaff();state.staffSeeded=true;}
-if(!state.attendance)state.attendance={};if(!state.issuedAmounts)state.issuedAmounts=[];
+if(!state.attendance)state.attendance={};if(!state.issuedAmounts)state.issuedAmounts=[];if(!state.checkoutSummaries)state.checkoutSummaries=[];if(!state.customQrs)state.customQrs=[];if(!state.decoItems)state.decoItems=[];
 /* Cleanup migration: purani buggy version ke stale Rs 0 / blank-date wale records har load par hata do.
    Purchases: amount 0, missing ya NaN amount, ya blank/missing date wala entry remove.
    Rooms: rate 0, total 0 ya missing rate wali booking remove.
@@ -921,7 +937,7 @@ function save(){ syncLedger(); try{ localStorage.setItem(LS_KEY,JSON.stringify(s
    se khulta hai + offline notice dikhta hai — blank screen ya crash kabhi nahi. */
 var FB_CONFIG={apiKey:"AIzaSyBjZc98XP_kCapfUJzwi5BjcgABjgwLc2c",authDomain:"shizcon-restaurant.firebaseapp.com",databaseURL:"https://shizcon-restaurant-default-rtdb.firebaseio.com",projectId:"shizcon-restaurant",storageBucket:"shizcon-restaurant.firebasestorage.app",messagingSenderId:"977400389396",appId:"1:977400389396:web:fef3e3c38a1d3063a16c01"};
 var FB_PATH='shizcon-restaurant';
-var FB_SHARED=['orders','rooms','reservations','staff','staffSeeded','waiters','purchases','reqs','cash','accounts','seq','acctSeq','menuItems','attendance','issuedAmounts'];
+var FB_SHARED=['orders','rooms','reservations','staff','staffSeeded','waiters','purchases','reqs','cash','accounts','seq','acctSeq','menuItems','attendance','issuedAmounts','checkoutSummaries','customQrs','decoItems'];
 var fbDb=null,fbRef=null,fbOnline=false,fbEverOnline=false,fbPushTimer=null,fbLastJson='',fbBarTimer=null;
 function fbSharedOf(st){var o={};FB_SHARED.forEach(function(k){var v=st?st[k]:undefined;o[k]=(typeof v==='undefined')?null:v;});return o;}
 function fbCacheWrite(){try{localStorage.setItem(LS_KEY,JSON.stringify(state));}catch(e){}}
@@ -947,7 +963,7 @@ function fbPushNow(){
 }
 function fbNormalizeShared(s){
  /* Firebase khaali arrays ko null/absent bana deta hai — wapas proper arrays banao */
- ['orders','rooms','reservations','staff','waiters','purchases','reqs','cash','accounts','menuItems','issuedAmounts'].forEach(function(k){if(!Array.isArray(s[k]))s[k]=[];});
+ ['orders','rooms','reservations','staff','waiters','purchases','reqs','cash','accounts','menuItems','issuedAmounts','checkoutSummaries','customQrs','decoItems'].forEach(function(k){if(!Array.isArray(s[k]))s[k]=[];});
  if(!s.attendance||typeof s.attendance!=='object'||Array.isArray(s.attendance))s.attendance={};
  if(!s.seq)s.seq=1001;
  if(!s.acctSeq)s.acctSeq=5001;
@@ -1172,6 +1188,13 @@ $('#carNext').addEventListener('click',function(){carIdx=(carIdx+1)%TABLES.lengt
 function renderTableGrid(){
  $('#tableGrid').innerHTML=TABLES.map(function(t,i){var o=activeOrderFor(t.id);return '<div class="pos-card'+(i===carIdx?' sel':'')+'" data-carcard="'+i+'"><div class="qrbox" data-qrgrid="'+t.id+'"></div><span class="pname">'+esc(t.name)+'</span><span class="pmeta">'+esc(t.kind)+' · '+t.seats+' seats</span><span class="pstatus">'+statusPill(o)+'</span>'+(o?'<span class="ptotal num">'+rs(total(o))+' · #'+o.code+'</span>':'')+'<button class="btn orange sm block" style="margin-top:9px" data-open-table="'+t.id+'">Menu kholein →</button></div>';}).join('');
  TABLES.forEach(function(t){makeQR($('[data-qrgrid="'+t.id+'"]'),tableUrl(t.id),104);});
+ (state.customQrs||[]).forEach(function(q){
+  var card=document.createElement('div');card.className='pos-card';
+  card.innerHTML='<div class="qrbox" data-cqr="'+q.id+'"></div><span class="pname">'+esc(q.label)+'</span><span class="pmeta">'+esc(q.kindLabel||q.kind)+' · QR Add kiya gaya</span><button class="btn ghost sm block" style="margin-top:9px" data-del-cqr="'+q.id+'">QR hatayein ×</button>';
+  $('#tableGrid').appendChild(card);
+  makeQR(card.querySelector('[data-cqr]'),q.url,104);
+ });
+ $$('#tableGrid [data-del-cqr]').forEach(function(b){b.addEventListener('click',function(){state.customQrs=(state.customQrs||[]).filter(function(x){return x.id!==b.getAttribute('data-del-cqr');});save();renderCarousel();toast('QR hata diya gaya');});});
  $$('#tableGrid [data-open-table]').forEach(function(b){b.addEventListener('click',function(e){e.stopPropagation();openGuest(b.getAttribute('data-open-table'));});});
  $$('#tableGrid [data-carcard]').forEach(function(c){c.addEventListener('click',function(){carIdx=+c.getAttribute('data-carcard');renderCarousel();});});
 }
@@ -1179,11 +1202,25 @@ $('#qrSheetBtn').addEventListener('click',function(){
  var sheet=$('#printQRs');
  if(sheet.classList.contains('open')){sheet.classList.remove('open');document.body.classList.remove('print-qrs');$('#qrSheetBtn').textContent=(lang==='en'?'Open QR sheet':'QR sheet kholein');return;}
  var h=TABLES.map(function(t){return '<div class="print-page"><h2>Shizcon Restaurant</h2><p style="font-size:16pt">'+esc(t.name)+' — '+esc(t.kind)+' · '+t.seats+' seats</p><div class="qrbox" data-pqr="'+t.id+'"></div><p style="font-size:13pt">Scan kar ke menu kholein aur order karein</p></div>';}).join('');
+ h+=(state.customQrs||[]).map(function(q){return '<div class="print-page"><h2>Shizcon Restaurant</h2><p style="font-size:16pt">'+esc(q.label)+'</p><div class="qrbox" data-pqr-c="'+q.id+'"></div><p style="font-size:13pt">'+esc(q.kindLabel||q.kind)+' — scan kar ke kholein</p></div>';}).join('');
  sheet.innerHTML=h;
  TABLES.forEach(function(t){makeQR($('[data-pqr="'+t.id+'"]'),tableUrl(t.id),446);});
+ (state.customQrs||[]).forEach(function(q){var el=$('[data-pqr-c="'+q.id+'"]');if(el)makeQR(el,q.url,446);});
  sheet.classList.add('open');document.body.classList.add('print-qrs');
  $('#qrSheetBtn').textContent=(lang==='en'?'Close QR sheet':'QR sheet band karein');
  sheet.scrollIntoView({behavior:'smooth',block:'start'});
+});
+$('#qrAddBtn').addEventListener('click',function(){
+ openSheet('<h3>QR Add karein</h3><p class="note">Nayi table, room ya reservation ke liye naya QR banayein — QR khud generate ho jayega aur QR Tables page par dikhega.</p><div class="grid2"><div class="field"><label>QR kis ke liye hai?</label><select class="inp" id="aqKind"><option value="table">Table</option><option value="room">Room</option><option value="reservation">Reservation</option></select></div><div class="field"><label>Naam / Label</label><input class="inp" id="aqLabel" placeholder="e.g. Outdoor Table, Room 104"></div><div class="field"><label>ID (link mein jayega)</label><input class="inp" id="aqId" placeholder="e.g. t7, room104, res9"></div></div><div style="display:flex;gap:8px;margin-top:14px"><button class="btn ghost" id="aqCancel" style="flex:1">Cancel</button><button class="btn gold" id="aqMake" style="flex:2">QR banayein</button></div>');
+ $('#aqCancel').addEventListener('click',closeSheet);
+ $('#aqMake').addEventListener('click',function(){
+  var kind=$('#aqKind').value,label=$('#aqLabel').value.trim(),code=$('#aqId').value.trim().toLowerCase().replace(/[^a-z0-9-]/g,'');
+  if(!label||!code){toast('Naam aur ID dono likhein',true);return;}
+  var base=location.href.split('?')[0].split('#')[0];
+  var kindLabel=kind==='table'?'Table':kind==='room'?'Room':'Reservation';
+  state.customQrs.push({id:newId('cqr'),kind:kind,kindLabel:kindLabel,label:label,code:code,url:base+'?'+kind+'='+encodeURIComponent(code)});
+  save();closeSheet();renderCarousel();toast('Naya QR add ho gaya — QR Tables page par dekhein');
+ });
 });
 $('#resetDemoBtn').addEventListener('click',function(){localStorage.removeItem(LS_KEY);state=defaultState();save();toast('Demo data reset ho gaya');renderCarousel();renderTableGrid();});
 $('#staffLoginBtn').addEventListener('click',function(){showAuth();});
@@ -1773,7 +1810,8 @@ function roomDetailHtml(){
  var h='<div class="card room-detail-card" style="margin-top:14px;padding:0;overflow:hidden"><div style="background:var(--pos-dark);color:#fff;padding:12px 16px;display:flex;gap:10px;flex-wrap:wrap;align-items:center"><div style="font-weight:800;font-size:16px">Room Detail — Date-wise Bill</div><span class="note" style="color:#C7CEDA">Kisi room ko select karein — us ki date-wise summary bill ki shakal mein yahan khul jayegi</span></div>'
   +'<div style="padding:12px 14px 2px"><div class="chips" style="margin-bottom:4px">'+state.rooms.map(function(x){return '<button type="button" class="chip'+(x.id===r.id?' goldon':'')+'" data-room-detail="'+x.id+'">'+esc(x.name)+'</button>';}).join('')+'</div></div>'
   +'<div style="padding:2px 16px 14px"><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><b style="font-size:17px">'+esc(r.name)+'</b><span class="note">'+esc(r.type)+'</span><span class="pill '+(r.status==='Occupied'?'preparing':'ready')+'">'+esc(r.status)+'</span></div>'
-  +'<div class="note" style="margin-top:3px">Guest: '+esc(r.guest||'—')+(r.phone?' · '+esc(r.phone):'')+'<br>Check-in: <b>'+esc(fmtDateTime(r.checkin,r.checkinTime))+'</b> · Check-out: <b>'+esc(fmtDateTime(r.checkout,r.checkoutTime))+'</b></div>'
+  +'<div class="note" style="margin-top:3px">Guest: '+esc(r.guest||'—')+(r.phone?' · '+esc(r.phone):'')+'<br>Room Number: <b>'+esc(r.roomNo||'—')+'</b> · Booking Person: <b>'+esc(r.bookedBy||'—')+'</b><br>Check-in: <b>'+esc(fmtDateTime(r.checkin,r.checkinTime))+'</b> · Check-out: <b>'+esc(fmtDateTime(r.checkout,r.checkoutTime))+'</b></div>'
+  +'<div style="margin-top:10px"><b style="font-size:13.5px">Is room ka QR code</b><div class="qrbox" data-roomqr="'+r.id+'" style="margin-top:6px;display:flex;justify-content:center"></div><div class="note" style="word-break:break-all">'+esc(roomQrUrl(r))+'</div></div>'
   +'<h4 style="margin:12px 0 4px;color:var(--navy)">Date-wise Summary — Bill</h4>'
   +lines.map(function(l){return '<div class="bill-line"><span>'+esc(l.label)+'</span><span class="num">'+rs(l.amount)+'</span></div>';}).join('')
   +'<div class="bill-line"><span>Nights</span><b class="num">'+(r.nights||1)+'</b></div>'
@@ -1787,6 +1825,8 @@ function roomDatewiseReceiptHtml(r){
  var lines=roomDatewiseLines(r);
  return '<div class="r-head"><b style="font-size:16px">Shizcon Restaurant — Hotel</b><br>Room Bill — Date-wise Summary<br>'+new Date().toLocaleString('en-PK')+'</div>'
   +'<div class="bill-line"><span>Room</span><b>'+esc(r.name+' ('+r.type+')')+'</b></div>'
+  +'<div class="bill-line"><span>Room Number</span><b>'+esc(r.roomNo||'—')+'</b></div>'
+  +'<div class="bill-line"><span>Booking Person</span><b>'+esc(r.bookedBy||'—')+'</b></div>'
   +'<div class="bill-line"><span>Guest</span><b>'+esc(r.guest||'—')+'</b></div>'
   +'<div class="bill-line"><span>Check-in</span><b>'+esc(fmtDateTime(r.checkin,r.checkinTime))+'</b></div>'
   +'<div class="bill-line"><span>Check-out</span><b>'+esc(fmtDateTime(r.checkout,r.checkoutTime))+'</b></div>'
@@ -1807,12 +1847,14 @@ function roomsHtml(prefix){
  var h='';
  if(!state.rooms.length)h+='<div class="empty"><b>Abhi koi room nahi — pehla room add karein.</b></div><div class="empty" style="margin-top:8px"><b>Abhi koi booking nahi hai.</b></div>';
  else{
-  h+='<div class="tblwrap card"><table class="tbl"><tr><th>Room</th><th>Type</th><th>Rate/night</th><th>Guest</th><th>Phone</th><th>Check-in (date · time)</th><th>Check-out (date · time)</th><th>Nights</th><th>Total</th><th>Status</th><th></th></tr>'
-   +state.rooms.map(function(r,i){return '<tr><td>'+esc(r.name)+'</td><td>'+esc(r.type)+'</td><td class="num">'+rs(r.rate)+'</td><td>'+esc(r.guest||'—')+'</td><td>'+esc(r.phone||'—')+'</td><td>'+esc(fmtDateTime(r.checkin,r.checkinTime))+'</td><td>'+esc(fmtDateTime(r.checkout,r.checkoutTime))+'</td><td>'+r.nights+'</td><td class="num">'+rs(r.total)+'</td><td><span class="pill '+(r.status==='Occupied'?'preparing':'ready')+'">'+esc(r.status)+'</span></td><td style="white-space:nowrap"><button class="btn ghost sm" data-toggle-room="'+i+'">'+(r.status==='Occupied'?'Check-out':'Check-in')+'</button> <button class="btn gold sm" data-bill-room="'+i+'">Bill</button> <button class="btn ghost sm" data-room-detail="'+r.id+'">Detail</button> <button class="btn ghost sm" data-del-room="'+i+'">Delete</button></td></tr>';}).join('')+'</table></div>';
+  h+='<div class="tblwrap card"><table class="tbl"><tr><th>Room</th><th>Room No.</th><th>Booking Person</th><th>Type</th><th>Rate/night</th><th>Guest</th><th>Phone</th><th>Check-in (date · time)</th><th>Check-out (date · time)</th><th>Nights</th><th>Total</th><th>Status</th><th></th></tr>'
+   +state.rooms.map(function(r,i){return '<tr><td>'+esc(r.name)+'</td><td>'+esc(r.roomNo||'—')+'</td><td>'+esc(r.bookedBy||'—')+'</td><td>'+esc(r.type)+'</td><td class="num">'+rs(r.rate)+'</td><td>'+esc(r.guest||'—')+'</td><td>'+esc(r.phone||'—')+'</td><td>'+esc(fmtDateTime(r.checkin,r.checkinTime))+'</td><td>'+esc(fmtDateTime(r.checkout,r.checkoutTime))+'</td><td>'+r.nights+'</td><td class="num">'+rs(r.total)+'</td><td><span class="pill '+(r.status==='Occupied'?'preparing':'ready')+'">'+esc(r.status)+'</span></td><td style="white-space:nowrap"><button class="btn ghost sm" data-toggle-room="'+i+'">'+(r.status==='Occupied'?'Check-out':'Check-in')+'</button> <button class="btn gold sm" data-bill-room="'+i+'">Bill</button> <button class="btn ghost sm" data-room-detail="'+r.id+'">Detail</button> <button class="btn ghost sm" data-del-room="'+i+'">Delete</button></td></tr>';}).join('')+'</table></div>';
  }
  h+=roomDetailHtml();
  h+='<div class="card" style="margin-top:12px"><h3 style="margin-top:0;color:var(--navy)">Room add karein</h3><div class="grid2">'
   +'<div class="field"><label>Room name</label><input class="inp" id="'+prefix+'RoomName" placeholder="Room 101"></div>'
+  +'<div class="field"><label>Room Number</label><input class="inp" id="'+prefix+'RoomNo" placeholder="e.g. 103"></div>'
+  +'<div class="field"><label>Booking Person Name</label><input class="inp" id="'+prefix+'RoomBookedBy" placeholder="Booking kis ne ki"></div>'
   +'<div class="field"><label>Type</label><select class="inp" id="'+prefix+'RoomType"><option>Standard</option><option>Deluxe</option><option>Family</option><option>VIP</option></select></div>'
   +'<div class="field"><label>Rate / night (PKR)</label><input class="inp" type="number" min="0" id="'+prefix+'RoomRate" value="5000" placeholder="5000"></div>'
   +'<div class="field"><label>Status</label><select class="inp" id="'+prefix+'RoomStatus"><option>Available</option><option>Occupied</option></select></div>'
@@ -1823,6 +1865,7 @@ function roomsHtml(prefix){
   +'<div class="field"><label>Check-out date</label><input class="inp" type="date" id="'+prefix+'RoomOut"></div>'
   +'<div class="field"><label>Check-out time</label><input class="inp" type="time" id="'+prefix+'RoomOutTime"></div></div>'
   +'<button class="btn gold" id="'+prefix+'RoomAdd">Room add karein</button></div>';
+ h+=checkoutSummariesHtml();
  return h;
 }
 function bindRooms(prefix,rerender,root){
@@ -1831,24 +1874,27 @@ function bindRooms(prefix,rerender,root){
   var name=$('#'+prefix+'RoomName').value.trim();if(!name){toast('Room ka naam likhein (e.g. Room 101)',true);return;}
   var rate=parseFloat($('#'+prefix+'RoomRate').value)||0,ci=$('#'+prefix+'RoomIn').value,co=$('#'+prefix+'RoomOut').value,n=nightsBetween(ci,co);
   var cit=$('#'+prefix+'RoomInTime')?$('#'+prefix+'RoomInTime').value:'',cot=$('#'+prefix+'RoomOutTime')?$('#'+prefix+'RoomOutTime').value:'';
-  var nr={id:newId('room'),at:Date.now(),name:name,type:$('#'+prefix+'RoomType').value,rate:rate,guest:$('#'+prefix+'RoomGuest').value.trim(),phone:$('#'+prefix+'RoomPhone').value.trim(),checkin:ci,checkinTime:cit,checkout:co,checkoutTime:cot,nights:n,total:rate*n,status:$('#'+prefix+'RoomStatus').value,coAlerted:false};
+  var nr={id:newId('room'),at:Date.now(),name:name,roomNo:$('#'+prefix+'RoomNo').value.trim(),bookedBy:$('#'+prefix+'RoomBookedBy').value.trim(),type:$('#'+prefix+'RoomType').value,rate:rate,guest:$('#'+prefix+'RoomGuest').value.trim(),phone:$('#'+prefix+'RoomPhone').value.trim(),checkin:ci,checkinTime:cit,checkout:co,checkoutTime:cot,nights:n,total:rate*n,status:$('#'+prefix+'RoomStatus').value,coAlerted:false};
   state.rooms.push(nr);roomDetailId=nr.id;
-  save();submitAlert('Rooms','Room submit ho gaya','"'+name+'" add ho gaya — '+rs(rate*n)+' ('+n+' night'+(n>1?'s':'')+') · Check-in: '+fmtDateTime(ci,cit)+' · Check-out: '+fmtDateTime(co,cot)+'.',2);toast('Room add ho gaya');rerender();
+  save();submitAlert('Rooms','Room submit ho gaya','"'+name+'" add ho gaya — '+rs(rate*n)+' ('+n+' night'+(n>1?'s':'')+') · Check-in: '+fmtDateTime(ci,cit)+' · Check-out: '+fmtDateTime(co,cot)+'.',2);toast('Room add ho gaya — QR khud ban gaya');rerender();openRoomQR(nr.id);
  });
  /* Sirf is view ke buttons bind karo — doosre (hidden) view ke buttons par handler lage to toggle double-fire hota tha */
  $$('[data-toggle-room]',root).forEach(function(b){b.addEventListener('click',function(){var r=state.rooms[+b.getAttribute('data-toggle-room')];if(!r)return;
-   if(r.status==='Occupied'){r.status='Available';save();submitAlert('Rooms — Check-out',r.name+' ka CHECK-OUT ho gaya','Guest: '+(r.guest||'—')+' · Check-out: '+fmtDateTime(r.checkout,r.checkoutTime)+' · Bill: '+rs(r.total)+' — room ab Available hai, bill cash flow mein shamil hai.',3);toast(r.name+' check-out ho gaya — Bill '+rs(r.total));}
+   var coSum=null;
+   if(r.status==='Occupied'){coSum={id:'SUM-'+String((state.checkoutSummaries||[]).length+1).padStart(3,'0'),at:Date.now(),roomId:r.id,roomName:r.name,roomNo:r.roomNo||'',bookedBy:r.bookedBy||'',guest:r.guest||'',nights:r.nights||0,roomTotal:+r.total||0,foodTotal:0,grand:+r.total||0,qr:roomQrUrl(r)};state.checkoutSummaries.push(coSum);r.status='Available';save();submitAlert('Rooms — Check-out',r.name+' ka CHECK-OUT ho gaya','Guest: '+(r.guest||'—')+' · Check-out: '+fmtDateTime(r.checkout,r.checkoutTime)+' · Bill: '+rs(r.total)+' — room ab Available hai, bill cash flow mein shamil hai. Naya summary record '+coSum.id+' ban gaya — QR same hai.',3);toast(r.name+' check-out ho gaya — Bill '+rs(r.total)+' · Summary '+coSum.id);}
    else{r.status='Occupied';r.coAlerted=false;save();submitAlert('Rooms — Check-in',r.name+' ka CHECK-IN ho gaya','Guest: '+(r.guest||'—')+' · Check-in: '+fmtDateTime(r.checkin,r.checkinTime)+' · Check-out: '+fmtDateTime(r.checkout,r.checkoutTime)+'.',2);toast(r.name+' check-in ho gaya');}
-   rerender();});});
+   rerender();if(coSum)openCheckoutSummarySheet(coSum);});});
  $$('[data-del-room]',root).forEach(function(b){b.addEventListener('click',function(){state.rooms.splice(+b.getAttribute('data-del-room'),1);save();rerender();});});
  $$('[data-bill-room]',root).forEach(function(b){b.addEventListener('click',function(){openRoomBill(+b.getAttribute('data-bill-room'));});});
  $$('[data-room-detail]',root).forEach(function(b){b.addEventListener('click',function(){roomDetailId=b.getAttribute('data-room-detail');rerender();var el=document.querySelector('.room-detail-card');if(el)el.scrollIntoView({behavior:'smooth',block:'start'});});});
  $$('[data-room-detail-print]',root).forEach(function(b){b.addEventListener('click',function(){var r=roomById(b.getAttribute('data-room-detail-print'));if(r)printRoomDatewise(r);});});
+ $$('[data-sum-qr]',root).forEach(function(b){b.addEventListener('click',function(){openRoomQR(b.getAttribute('data-sum-qr'));});});
+ $$('[data-roomqr]',root).forEach(function(el){var rm=roomById(el.getAttribute('data-roomqr'));if(rm)makeQR(el,roomQrUrl(rm),132);});
 }
 
 /* ================= ROOM BILL & PRINT ================= */
 function roomBillHtml(r){
- var rows=[['Room',r.name+' ('+r.type+')'],['Guest',r.guest||'—'],['Phone',r.phone||'—'],['Check-in',fmtDateTime(r.checkin,r.checkinTime)],['Check-out',fmtDateTime(r.checkout,r.checkoutTime)],['Nights',String(r.nights)],['Rate / night',rs(r.rate)],['Status',r.status]];
+ var rows=[['Room',r.name+' ('+r.type+')'],['Room Number',r.roomNo||'—'],['Booking Person',r.bookedBy||'—'],['Guest',r.guest||'—'],['Phone',r.phone||'—'],['Check-in',fmtDateTime(r.checkin,r.checkinTime)],['Check-out',fmtDateTime(r.checkout,r.checkoutTime)],['Nights',String(r.nights)],['Rate / night',rs(r.rate)],['Status',r.status]];
  return '<div class="r-head"><b style="font-size:16px">Shizcon Restaurant — Hotel</b><br>Room Bill<br>'+new Date().toLocaleString('en-PK')+'</div>'
   +rows.map(function(x){return '<div class="bill-line"><span>'+esc(x[0])+'</span><b>'+esc(x[1])+'</b></div>';}).join('')
   +'<div class="bill-line total"><span>Total</span><span class="num">'+rs(r.total)+'</span></div>'
@@ -1953,12 +1999,13 @@ function openCounterBillPopup(tid){
  var pe=$('#cbPopEdit');if(pe)pe.addEventListener('click',function(){openEditOrder(o.code);});
  var pp=$('#cbPopPay');if(pp)pp.addEventListener('click',function(){openPaySheet(o.code);});
 }
+function dineQtyFor(menuId){var o=activeOrderFor(counterSel);if(!o)return 0;return o.items.reduce(function(s,it){return s+((it.menuId===menuId)?(+it.qty||0):0);},0);}
 function counterLeftHtml(){
  var h='<div class="cpos-sec"><h4>Dosre Tables — select karein</h4><div class="ctab-list">'
   +TABLES.map(function(t){var o=activeOrderFor(t.id);return '<button type="button" class="ctab-row'+(t.id===counterSel?' sel':'')+'" data-ctable="'+t.id+'"><span class="ct-num">'+esc(t.name)+'</span><span class="ct-meta">'+t.kind+' · '+t.seats+' seats</span>'+statusPill(o)+(o?'<span class="ct-total num">'+rs(combinedTotalForTable(t.id))+' · #'+o.code+'</span>':'<span class="ct-total" style="color:var(--dim)">Khaali</span>')+'</button>';}).join('')
   +'</div></div>';
- h+='<div class="cpos-sec"><h4>+ Add karein — item bill mein</h4><p class="note" style="margin:0 0 8px">Item ka <b>+</b> dabayein — selected table ke order mein foran add ho jayega. Us table par order na ho to naya order khud ban jayega.</p><div class="pos-add-list">'
-  +getMenu().map(function(m){return '<div class="pos-add-item"><span>'+esc(m.name)+'<br><span class="note num">'+rs(m.price)+'</span></span><button data-cadd="'+m.id+'" aria-label="'+esc(m.name)+' bill mein add karein">+</button></div>';}).join('')
+ h+='<div class="cpos-sec"><h4>Dine-in Menu — photo ke saath</h4><p class="note" style="margin:0 0 8px">Dish ka <b>+</b> dabayein — selected table ke order mein foran add ho jayega. Us table par order na ho to naya order khud ban jayega. Quantity main bill panel se −/+ karein.</p><div class="dine-menu-grid">'
+  +getMenu().map(function(m){var q=dineQtyFor(m.id);return '<div class="dine-dish">'+(m.img?'<img src="'+esc(m.img)+'" alt="'+esc(m.name)+'">':'')+'<div class="dd-b"><div class="dd-n">'+esc(m.name)+'</div><div class="dd-p num">'+rs(m.price)+'</div><div class="dd-row">'+(q?'<button type="button" class="dd-dec" data-cdec="'+m.id+'" aria-label="'+esc(m.name)+' kam karein">−</button><span class="dd-qty num">'+q+'</span>':'')+'<button type="button" class="dd-add" data-cadd="'+m.id+'" aria-label="'+esc(m.name)+' bill mein add karein">+</button></div></div></div>';}).join('')
   +'</div></div>';
  return h;
 }
@@ -2125,25 +2172,37 @@ var RES_DECO_ITEMS=[
  {id:'rd6',name:'Cake Table Setup',price:2000}
 ];
 var resFormItems={deco:[],food:[]};
-function resItemsTotal(list){return (list||[]).reduce(function(a,it){return a+(+it.price||0)*(+it.qty||0);},0);}
-function resBillTotal(r){return resItemsTotal(r.deco)+resItemsTotal(r.food);}
+var VOL_STEPS=[0.5,1,2,5,10];
+function getDecoItems(){return (state.decoItems&&state.decoItems.length)?state.decoItems:RES_DECO_ITEMS;}
+function volLabel(v){return (+v===0.5)?'0.5 kg (Half)':(+v||1)+' kg';}
+/* Khana items ka line total = price × qty × volume(kg); decoration ka = price × qty */
+function resItemsTotal(list){return (list||[]).reduce(function(a,it){return a+(+it.price||0)*(+it.qty||0)*(+it.v||1);},0);}
+function resSubTotal(r){return resItemsTotal(r.deco)+resItemsTotal(r.food);}
+function resBillTotal(r){var s=resSubTotal(r);return s+Math.round(s*TAX/100);}
+function resQrUrl(r){var base=location.href.split('?')[0].split('#')[0];return base+'?reservation='+encodeURIComponent(r.id);}
+function roomQrUrl(r){var base=location.href.split('?')[0].split('#')[0];return base+'?room='+encodeURIComponent(r.id);}
 function resSelListHtml(kind){
  var list=resFormItems[kind];
  if(!list.length)return '';
- return '<ul class="o-items">'+list.map(function(it,i){return '<li><span class="qty num">×'+it.qty+'</span><span>'+esc(it.name)+'</span><span class="amt num">'+rs(it.price*it.qty)+'</span> <button type="button" class="btn ghost sm" data-rfsel-rm="'+kind+':'+i+'" aria-label="'+esc(it.name)+' hatayein">×</button></li>';}).join('')+'</ul><div class="bill-line" style="margin-top:4px"><span>'+(kind==='deco'?'Decoration':'Khana')+' total</span><b class="num">'+rs(resItemsTotal(list))+'</b></div>';
+ return '<ul class="o-items">'+list.map(function(it,i){
+  var amt=(+it.price||0)*(+it.qty||0)*(+it.v||1);
+  var vol=kind==='food'?'<span class="vol-ctrl"><button type="button" data-rfsel-vol="'+kind+':'+i+':-1" aria-label="Volume kam karein">−</button><span class="vol-v">'+volLabel(it.v||1)+'</span><button type="button" data-rfsel-vol="'+kind+':'+i+':1" aria-label="Volume barhayein">+</button></span>':'';
+  return '<li><span class="qty num">×'+it.qty+'</span><span>'+esc(it.name)+(kind==='food'&&it.v&&+it.v!==1?' <span class="note">('+volLabel(it.v)+')</span>':'')+'</span><span class="amt num">'+rs(amt)+'</span> '+vol+' <button type="button" class="btn ghost sm" data-rfsel-qty="'+kind+':'+i+':-1" aria-label="Quantity kam karein">−</button><button type="button" class="btn ghost sm" data-rfsel-qty="'+kind+':'+i+':1" aria-label="Quantity barhayein">+</button> <button type="button" class="btn ghost sm" data-rfsel-rm="'+kind+':'+i+'" aria-label="'+esc(it.name)+' hatayein">×</button></li>';}).join('')+'</ul><div class="bill-line" style="margin-top:4px"><span>'+(kind==='deco'?'Decoration':'Khana')+' total</span><b class="num">'+rs(resItemsTotal(list))+'</b></div>';
 }
 function renderResSel(){
  var dEl=$('#resDecoSel'),fEl=$('#resFoodSel'),bEl=$('#resBillPrev');
  if(dEl)dEl.innerHTML=resFormItems.deco.length?('<div class="note" style="font-weight:800;margin-bottom:2px">Selected Decoration Items</div>'+resSelListHtml('deco')):'';
  if(fEl)fEl.innerHTML=resFormItems.food.length?('<div class="note" style="font-weight:800;margin-bottom:2px">Selected Khana Items</div>'+resSelListHtml('food')):'';
  var gt=resItemsTotal(resFormItems.deco)+resItemsTotal(resFormItems.food);
- if(bEl)bEl.innerHTML=gt>0?'<div class="bill-line total"><span>Reservation Bill (Decoration + Khana)</span><span class="num">'+rs(gt)+'</span></div>':'';
+ if(bEl)bEl.innerHTML=gt>0?'<div class="bill-line"><span>Subtotal</span><span class="num">'+rs(gt)+'</span></div><div class="bill-line tax"><span>GST 5%</span><span class="num">'+rs(Math.round(gt*TAX/100))+'</span></div><div class="bill-line total"><span>Reservation Bill (Decoration + Khana)</span><span class="num">'+rs(gt+Math.round(gt*TAX/100))+'</span></div>':'';
  $$('#view-counter [data-rfsel-rm]').forEach(function(b){b.addEventListener('click',function(){var p=b.getAttribute('data-rfsel-rm').split(':');if(resFormItems[p[0]])resFormItems[p[0]].splice(+p[1],1);renderResSel();});});
+ $$('#view-counter [data-rfsel-qty]').forEach(function(b){b.addEventListener('click',function(){var p=b.getAttribute('data-rfsel-qty').split(':');var list=resFormItems[p[0]];if(!list||!list[+p[1]])return;list[+p[1]].qty+=+p[2];if(list[+p[1]].qty<=0)list.splice(+p[1],1);renderResSel();});});
+ $$('#view-counter [data-rfsel-vol]').forEach(function(b){b.addEventListener('click',function(){var p=b.getAttribute('data-rfsel-vol').split(':');var list=resFormItems[p[0]];if(!list||!list[+p[1]])return;var it=list[+p[1]];var i=VOL_STEPS.indexOf(+it.v||1);if(i<0)i=1;i+=+p[2];if(i<0)i=0;if(i>VOL_STEPS.length-1)i=VOL_STEPS.length-1;it.v=VOL_STEPS[i];if(!it.qty)it.qty=1;renderResSel();});});
 }
 function resFormAdd(kind,name,price){
  var list=resFormItems[kind];
  for(var i=0;i<list.length;i++)if(list[i].name===name){list[i].qty++;renderResSel();return;}
- list.push({name:name,price:price,qty:1});renderResSel();
+ list.push({name:name,price:price,qty:1,v:(kind==='food'?1:undefined)});renderResSel();
 }
 function resBillReceiptHtml(r){
  var t=getTable(r.tableId);
@@ -2155,9 +2214,11 @@ function resBillReceiptHtml(r){
   +'<div class="bill-line"><span>Persons</span><b>'+(r.persons||1)+'</b></div>'
   +'<div class="bill-line"><span>Status</span><b>'+esc(r.status)+'</b></div>';
  if((r.deco||[]).length)h+='<div style="border-top:1px dashed #999;margin:8px 0"></div><div style="font-weight:700;margin-bottom:4px">Decoration Items</div>'+r.deco.map(function(it){return '<div class="bill-line"><span>'+esc(it.name)+' × '+it.qty+'</span><span class="num">'+rs(it.price*it.qty)+'</span></div>';}).join('')+'<div class="bill-line"><span>Decoration Total</span><b class="num">'+rs(resItemsTotal(r.deco))+'</b></div>';
- if((r.food||[]).length)h+='<div style="border-top:1px dashed #999;margin:8px 0"></div><div style="font-weight:700;margin-bottom:4px">Khana Items</div>'+r.food.map(function(it){return '<div class="bill-line"><span>'+esc(it.name)+' × '+it.qty+'</span><span class="num">'+rs(it.price*it.qty)+'</span></div>';}).join('')+'<div class="bill-line"><span>Khana Total</span><b class="num">'+rs(resItemsTotal(r.food))+'</b></div>';
+ if((r.food||[]).length)h+='<div style="border-top:1px dashed #999;margin:8px 0"></div><div style="font-weight:700;margin-bottom:4px">Khana Items</div>'+r.food.map(function(it){return '<div class="bill-line"><span>'+esc(it.name)+' × '+it.qty+(it.v&&+it.v!==1?' × '+volLabel(it.v):'')+'</span><span class="num">'+rs(it.price*it.qty*(+it.v||1))+'</span></div>';}).join('')+'<div class="bill-line"><span>Khana Total</span><b class="num">'+rs(resItemsTotal(r.food))+'</b></div>';
  if(!(r.deco||[]).length&&!(r.food||[]).length)h+='<p style="text-align:center;margin:8px 0 0">Is reservation mein decoration ya khana items nahi hain — bill Rs 0 hai.</p>';
- h+='<div class="bill-line total"><span>Grand Total</span><span class="num">'+rs(resBillTotal(r))+'</span></div>'
+ h+='<div class="bill-line"><span>Subtotal</span><span class="num">'+rs(resSubTotal(r))+'</span></div><div class="bill-line"><span>GST 5%</span><span class="num">'+rs(Math.round(resSubTotal(r)*TAX/100))+'</span></div>'
+  +'<div class="bill-line total"><span>Grand Total</span><span class="num">'+rs(resBillTotal(r))+'</span></div>'
+  +(r.payment?'<div class="bill-line"><span>Payment (Counter ne add ki)'+(r.payMethod?' · '+esc(r.payMethod):'')+'</span><span class="num">'+rs(r.payment)+'</span></div><div class="bill-line"><span>Balance</span><b class="num">'+rs(resBillTotal(r)-(+r.payment||0))+'</b></div>':'')
   +'<p style="text-align:center;margin:10px 0 0">Shukriya! Aap ki reservation confirm hai.</p>';
  return h;
 }
@@ -2165,14 +2226,7 @@ function openReservationBill(idx){
  var r=state.reservations[idx];if(!r)return;
  openSheet('<h3>Reservation Bill — '+esc(r.name)+'</h3><div class="receipt">'+resBillReceiptHtml(r)+'</div><div style="display:flex;gap:8px;margin-top:14px"><button class="btn ghost" id="rbResClose" style="flex:1">Band karein</button><button class="btn gold" id="rbResPrint" style="flex:2">Print bill →</button></div>');
  $('#rbResClose').addEventListener('click',closeSheet);
- $('#rbResPrint').addEventListener('click',function(){
-  var pb=$('#printBill');
-  pb.innerHTML='<div class="print-page"><div class="receipt" style="border:0;max-width:none;margin:0">'+resBillReceiptHtml(r)+'</div><p class="noprint" style="text-align:center;margin-top:14px"><button class="btn ghost" id="pbClose3">Print view band karein</button></p><p class="note noprint" style="text-align:center">Print karne ke liye apne browser ya phone ke menu se Print choose karein — sirf ye bill print hoga.</p></div>';
-  pb.classList.add('open');document.body.classList.add('print-bill');closeSheet();
-  $('#pbClose3').addEventListener('click',function(){pb.classList.remove('open');document.body.classList.remove('print-bill');pb.innerHTML='';});
-  pb.scrollIntoView({behavior:'smooth',block:'start'});
-  toast('Reservation bill print view khul gaya — browser/phone menu se Print choose karein');
- });
+ $('#rbResPrint').addEventListener('click',function(){showResBillPrint(r);});
 }
 function reservationsHtml(){
  var nd=new Date();var todayStr=nd.getFullYear()+'-'+('0'+(nd.getMonth()+1)).slice(-2)+'-'+('0'+nd.getDate()).slice(-2);
@@ -2181,7 +2235,7 @@ function reservationsHtml(){
  var h='<h3 class="serif" style="color:var(--navy);margin-top:2px">Table Reservations</h3><p class="note" style="margin:0 0 10px">Phone ya walk-in par aayi hui table reservations yahan note karein — saath <b>decoration items</b> aur <b>khana items</b> bhi add karein, har reservation ka <b>bill generate</b> ho jata hai (Bill button). Guest aaye to "Guest aa gaya" dabayein — foran <b>alert popup notification</b> aayega ke guest aa gaya hai. Kul: <b>'+list.length+'</b> · Booked: <b>'+booked.length+'</b> · Aaj ki booked: <b>'+booked.filter(function(r){return r.date===todayStr;}).length+'</b></p>';
  if(!list.length)h+='<div class="empty"><b>Abhi koi reservation nahi</b>Pehli reservation neeche wale form se add karein.</div>';
  else h+='<div class="tblwrap card" style="margin-bottom:6px"><table class="tbl"><tr><th>Guest</th><th>Phone</th><th>Table</th><th>Date</th><th>Time</th><th>Persons</th><th>Items</th><th>Bill</th><th>Note</th><th>Status</th><th></th></tr>'
-  +list.map(function(r){var t=getTable(r.tableId);var idx=state.reservations.indexOf(r);var dn=(r.deco||[]).reduce(function(a,it){return a+it.qty;},0),fn=(r.food||[]).reduce(function(a,it){return a+it.qty;},0);return '<tr><td><b>'+esc(r.name)+'</b></td><td>'+esc(r.phone||'—')+'</td><td>'+(t?esc(t.name):'Koi bhi table')+'</td><td>'+esc(r.date||'—')+'</td><td>'+esc(r.time||'—')+'</td><td class="num">'+r.persons+'</td><td class="note">Decoration: '+dn+' · Khana: '+fn+'</td><td class="num"><b>'+rs(resBillTotal(r))+'</b></td><td>'+esc(r.note||'—')+'</td><td><span class="pill '+(r.status==='Seated'?'ready':r.status==='Cancelled'?'paid':'new')+'">'+esc(r.status)+'</span></td><td style="white-space:nowrap"><button class="btn gold sm" data-res-bill="'+idx+'">Bill</button> '+(r.status==='Booked'?'<button class="btn green sm" data-res-seat="'+idx+'">Guest aa gaya</button> <button class="btn ghost sm" data-res-cancel="'+idx+'">Cancel</button> ':'')+'<button class="btn ghost sm" data-res-del="'+idx+'">Delete</button></td></tr>';}).join('')+'</table></div>';
+  +list.map(function(r){var t=getTable(r.tableId);var idx=state.reservations.indexOf(r);var dn=(r.deco||[]).reduce(function(a,it){return a+it.qty;},0),fn=(r.food||[]).reduce(function(a,it){return a+it.qty;},0);return '<tr><td><b>'+esc(r.name)+'</b></td><td>'+esc(r.phone||'—')+'</td><td>'+(t?esc(t.name):'Koi bhi table')+'</td><td>'+esc(r.date||'—')+'</td><td>'+esc(r.time||'—')+'</td><td class="num">'+r.persons+'</td><td class="note">Decoration: '+dn+' · Khana: '+fn+(r.payment?' · Payment: '+rs(r.payment):'')+'</td><td class="num"><b>'+rs(resBillTotal(r))+'</b></td><td>'+esc(r.note||'—')+'</td><td><span class="pill '+(r.status==='Seated'?'ready':r.status==='Cancelled'?'paid':'new')+'">'+esc(r.status)+'</span></td><td style="white-space:nowrap"><button class="btn gold sm" data-res-items="'+idx+'">Items</button> <button class="btn ghost sm" data-res-qr="'+idx+'">QR</button> <button class="btn gold sm" data-res-bill="'+idx+'">Bill</button> '+(r.status==='Booked'?'<button class="btn green sm" data-res-seat="'+idx+'">Guest aa gaya</button> <button class="btn ghost sm" data-res-cancel="'+idx+'">Cancel</button> ':'')+'<button class="btn ghost sm" data-res-del="'+idx+'">Delete</button></td></tr>';}).join('')+'</table></div>';
  h+='<div class="card" style="margin-top:12px"><h3 style="margin-top:0;color:var(--navy)">Nayi reservation add karein</h3><div class="grid2">'
   +'<div class="field"><label>Guest name *</label><input class="inp" id="resName" placeholder="Guest ka naam"></div>'
   +'<div class="field"><label>Phone</label><input class="inp" id="resPhone" placeholder="03xx-xxxxxxx"></div>'
@@ -2190,9 +2244,10 @@ function reservationsHtml(){
   +'<div class="field"><label>Date *</label><input class="inp" type="date" id="resDate"></div>'
   +'<div class="field"><label>Time *</label><input class="inp" type="time" id="resTime"></div>'
   +'<div class="field"><label>Note (optional)</label><input class="inp" id="resNote" placeholder="e.g. Window seat, birthday"></div></div>'
-  +'<h4 style="margin:16px 0 4px;color:var(--navy)">Decoration Items — kya kya decoration karna hai</h4><p class="note" style="margin:0 0 8px">Jo decoration karna hai us ke <b>+</b> button par tap karein — item selected list mein aur bill mein add ho jayega.</p><div class="pos-add-list" style="max-height:none">'
-  +RES_DECO_ITEMS.map(function(d){return '<div class="pos-add-item"><span>'+esc(d.name)+'<br><span class="note num">'+rs(d.price)+'</span></span><button type="button" data-rdeco-add="'+d.id+'" aria-label="'+esc(d.name)+' add karein">+</button></div>';}).join('')
+  +'<h4 style="margin:16px 0 4px;color:var(--navy)">Decoration Items — kya kya decoration karna hai</h4><p class="note" style="margin:0 0 8px">Jo decoration karna hai us ke <b>+</b> button par tap karein — item selected list mein aur bill mein add ho jayega. Naya decoration item neeche add kar sakte hain, aur kisi item ko <b>Delete</b> bhi kar sakte hain.</p><div class="pos-add-list" style="max-height:none">'
+  +getDecoItems().map(function(d){return '<div class="pos-add-item"><span>'+esc(d.name)+'<br><span class="note num">'+rs(d.price)+'</span></span><button type="button" data-rdeco-add="'+d.id+'" aria-label="'+esc(d.name)+' add karein">+</button><button type="button" class="btn ghost sm" data-deco-del="'+d.id+'" aria-label="'+esc(d.name)+' delete karein" style="margin-left:4px;width:auto;height:auto;min-height:30px;background:transparent;color:var(--red);border:1px solid var(--line);font-size:15px;padding:2px 8px">×</button></div>';}).join('')
   +'</div><div id="resDecoSel" style="margin-top:8px"></div>'
+  +'<div class="grid2" style="margin-top:10px"><div class="field"><label>Naya decoration item — naam</label><input class="inp" id="decoNewName" placeholder="e.g. Stage Decoration"></div><div class="field"><label>Price (Rs)</label><input class="inp" id="decoNewPrice" type="number" min="0" placeholder="e.g. 6000"></div></div><button class="btn gold" id="decoAddBtn" style="margin-top:8px">+ Decoration Item Add karein</button>'
   +'<h4 style="margin:16px 0 4px;color:var(--navy)">Khana Items — guest ke liye pehle se order</h4><p class="note" style="margin:0 0 8px">Khana bhi pehle se select karein — <b>+</b> dabayein, item selected list mein aur bill mein aa jayega.</p><div class="pos-add-list">'
   +getMenu().map(function(m){return '<div class="pos-add-item"><span>'+esc(m.name)+'<br><span class="note num">'+rs(m.price)+'</span></span><button type="button" data-rfood-add="'+m.id+'" aria-label="'+esc(m.name)+' add karein">+</button></div>';}).join('')
   +'</div><div id="resFoodSel" style="margin-top:8px"></div>'
@@ -2212,13 +2267,120 @@ function bindReservations(rerender){
   resFormItems={deco:[],food:[]};
   save();submitAlert('Reservation','Reservation submit ho gayi','"'+name+'" ki reservation — '+date+' · '+time+' ke liye book ho gayi.'+(bt?' Bill generate ho gaya: '+rs(bt)+' (decoration + khana).':''),2);toast('Reservation add ho gayi'+(bt?' — Bill '+rs(bt):''));rerender();
  });
- $$('#view-counter [data-rdeco-add]').forEach(function(b){b.addEventListener('click',function(){var id=b.getAttribute('data-rdeco-add');for(var i=0;i<RES_DECO_ITEMS.length;i++)if(RES_DECO_ITEMS[i].id===id)resFormAdd('deco',RES_DECO_ITEMS[i].name,RES_DECO_ITEMS[i].price);});});
+ $$('#view-counter [data-rdeco-add]').forEach(function(b){b.addEventListener('click',function(){var id=b.getAttribute('data-rdeco-add');var items=getDecoItems();for(var i=0;i<items.length;i++)if(items[i].id===id)resFormAdd('deco',items[i].name,items[i].price);});});
+ $$('#view-counter [data-deco-del]').forEach(function(b){b.addEventListener('click',function(){var id=b.getAttribute('data-deco-del');if(!state.decoItems||!state.decoItems.length)state.decoItems=getDecoItems().slice();var nm=null;state.decoItems=state.decoItems.filter(function(x){if(x.id===id){nm=x.name;return false;}return true;});if(nm)resFormItems.deco=resFormItems.deco.filter(function(x){return x.name!==nm;});save();toast(nm?('“'+nm+'” delete ho gaya'):'Decoration item delete ho gaya');rerender();});});
+ var dab=$('#decoAddBtn');if(dab)dab.addEventListener('click',function(){var nm=$('#decoNewName').value.trim(),pr=parseFloat($('#decoNewPrice').value)||0;if(!nm){toast('Decoration item ka naam likhein',true);return;}if(!state.decoItems||!state.decoItems.length)state.decoItems=getDecoItems().slice();state.decoItems.push({id:newId('rd'),name:nm,price:pr});save();toast('Decoration item add ho gaya: '+nm+' — '+rs(pr));rerender();});
+ $$('#view-counter [data-res-items]').forEach(function(b){b.addEventListener('click',function(){openResItemsPopup(+b.getAttribute('data-res-items'));});});
+ $$('#view-counter [data-res-qr]').forEach(function(b){b.addEventListener('click',function(){openResQR(+b.getAttribute('data-res-qr'));});});
  $$('#view-counter [data-rfood-add]').forEach(function(b){b.addEventListener('click',function(){var m=menuItem(b.getAttribute('data-rfood-add'));if(m)resFormAdd('food',m.name,m.price);});});
  $$('#view-counter [data-res-bill]').forEach(function(b){b.addEventListener('click',function(){openReservationBill(+b.getAttribute('data-res-bill'));});});
  $$('#view-counter [data-res-seat]').forEach(function(b){b.addEventListener('click',function(){var r=state.reservations[+b.getAttribute('data-res-seat')];if(!r)return;r.status='Seated';save();submitAlert('Reservation — Guest Aa Gaya',r.name+' aa gaya hai','Guest aa gaya — reservation seated ho gayi'+(getTable(r.tableId)?' · Table: '+getTable(r.tableId).name:'')+' · '+(r.date||'')+' '+(r.time||'')+(resBillTotal(r)?' · Bill: '+rs(resBillTotal(r)):'')+'.',3);toast(r.name+' aa gaya — seated');rerender();});});
  $$('#view-counter [data-res-cancel]').forEach(function(b){b.addEventListener('click',function(){var r=state.reservations[+b.getAttribute('data-res-cancel')];if(!r)return;r.status='Cancelled';save();toast('Reservation cancel ho gayi');rerender();});});
  $$('#view-counter [data-res-del]').forEach(function(b){b.addEventListener('click',function(){state.reservations.splice(+b.getAttribute('data-res-del'),1);save();rerender();});});
  renderResSel();
+}
+
+/* ================= RESERVATION ITEMS POPUP (qty + volume + payment + full preview + print) ================= */
+var resDraft=null;
+function openResItemsPopup(idx){
+ var r=state.reservations[idx];if(!r)return;
+ resDraft={idx:idx,food:{},deco:{},payment:+(r.payment||0),method:r.payMethod||'Cash'};
+ (r.food||[]).forEach(function(it){var m=null;getMenu().forEach(function(x){if(x.name===it.name)m=x;});if(m)resDraft.food[m.id]={q:+it.qty||0,v:+it.v||1};});
+ (r.deco||[]).forEach(function(it){var d=null;getDecoItems().forEach(function(x){if(x.name===it.name)d=x;});if(d)resDraft.deco[d.id]=+it.qty||0;});
+ renderResItemsPopup();
+}
+function resDraftTotals(){
+ var food=0,deco=0;
+ Object.keys(resDraft.food).forEach(function(k){var m=menuItem(k),e=resDraft.food[k];if(m&&e.q>0)food+=m.price*e.q*e.v;});
+ Object.keys(resDraft.deco).forEach(function(k){var d=null;getDecoItems().forEach(function(x){if(x.id===k)d=x;});if(d&&resDraft.deco[k]>0)deco+=d.price*resDraft.deco[k];});
+ var sub=food+deco,gst=Math.round(sub*TAX/100);
+ return {food:food,deco:deco,sub:sub,gst:gst,total:sub+gst};
+}
+function resDraftToItems(){
+ var food=[],deco=[];
+ Object.keys(resDraft.food).forEach(function(k){var m=menuItem(k),e=resDraft.food[k];if(m&&e.q>0)food.push({name:m.name,price:m.price,qty:e.q,v:e.v});});
+ Object.keys(resDraft.deco).forEach(function(k){var d=null;getDecoItems().forEach(function(x){if(x.id===k)d=x;});if(d&&resDraft.deco[k]>0)deco.push({name:d.name,price:d.price,qty:resDraft.deco[k]});});
+ return {food:food,deco:deco};
+}
+function renderResItemsPopup(){
+ var r=state.reservations[resDraft.idx];if(!r){closeSheet();return;}
+ var pe=$('#resPayAmt');if(pe)resDraft.payment=parseFloat(pe.value)||0;
+ var pm=$('#resPayMethod');if(pm)resDraft.method=pm.value;
+ var foodRows=getMenu().map(function(m){
+  var e=resDraft.food[m.id]||{q:0,v:1};
+  var lt=e.q?rs(m.price*e.q*e.v):'';
+  return '<li><span class="qty num">×'+e.q+'</span><span>'+esc(m.name)+'<br><span class="note num">'+rs(m.price)+' / kg hisaab'+(e.q?' · '+m.price+' × '+e.q+' × '+e.v+' kg':'')+'</span></span>'+(lt?'<span class="amt num">'+lt+'</span>':'')
+   +'<span class="vol-ctrl"><button type="button" data-rp-vol="'+m.id+':-1" aria-label="Volume kam karein">−</button><span class="vol-v">'+volLabel(e.v)+'</span><button type="button" data-rp-vol="'+m.id+':1" aria-label="Volume barhayein">+</button></span>'
+   +'<button type="button" class="btn ghost sm" data-rp-qty="'+m.id+':-1" aria-label="Quantity kam karein">−</button><button type="button" class="btn ghost sm" data-rp-qty="'+m.id+':1" aria-label="Quantity barhayein">+</button></li>';
+ }).join('');
+ var decoRows=getDecoItems().map(function(d){
+  var q=resDraft.deco[d.id]||0;
+  return '<li><span class="qty num">×'+q+'</span><span>'+esc(d.name)+'<br><span class="note num">'+rs(d.price)+'</span></span>'+(q?'<span class="amt num">'+rs(d.price*q)+'</span>':'')
+   +'<button type="button" class="btn ghost sm" data-rp-deco="'+d.id+':-1" aria-label="Decoration quantity kam karein">−</button><button type="button" class="btn ghost sm" data-rp-deco="'+d.id+':1" aria-label="Decoration quantity barhayein">+</button></li>';
+ }).join('');
+ var tot=resDraftTotals();
+ var h='<h3>Items — '+esc(r.name)+'</h3><p class="note">Reservation · '+esc(getTable(r.tableId)?getTable(r.tableId).name:'Koi bhi table')+' · '+esc(r.date||'')+' '+esc(r.time||'')+' · '+r.persons+' persons<br>Khana items mein <b>quantity +/−</b> aur <b>volume add/cut</b> dono hain — volume steps: <b>0.5 kg (Half), 1 kg, 2 kg, 5 kg, 10 kg</b>. Line total = price × qty × volume. Payment Counter khud add karega.</p>'
+  +'<h4 style="margin:12px 0 4px;color:var(--navy)">Khana Items — Quantity + Volume</h4><ul class="o-items">'+foodRows+'</ul>'
+  +'<h4 style="margin:14px 0 4px;color:var(--navy)">Decoration Items — Quantity</h4><ul class="o-items">'+decoRows+'</ul>'
+  +'<div style="margin-top:12px"><div class="bill-line"><span>Khana subtotal</span><b class="num">'+rs(tot.food)+'</b></div><div class="bill-line"><span>Decoration subtotal</span><b class="num">'+rs(tot.deco)+'</b></div><div class="bill-line"><span>Subtotal</span><b class="num">'+rs(tot.sub)+'</b></div><div class="bill-line tax"><span>GST 5%</span><b class="num">'+rs(tot.gst)+'</b></div><div class="bill-line total"><span>Total</span><b class="num">'+rs(tot.total)+'</b></div></div>'
+  +'<div class="card" style="margin-top:12px"><h4 style="margin:0 0 8px;color:var(--navy)">Payment — Counter add karega</h4><div class="grid2"><div class="field"><label>Payment amount (Rs)</label><input class="inp" type="number" min="0" id="resPayAmt" value="'+(resDraft.payment||'')+'" placeholder="Guest se li gayi raqam"></div><div class="field"><label>Payment tareeqa</label><select class="inp" id="resPayMethod"><option'+(resDraft.method==='Cash'?' selected':'')+'>Cash</option><option'+(resDraft.method==='Card'?' selected':'')+'>Card</option><option'+(resDraft.method==='JazzCash / Easypaisa'?' selected':'')+'>JazzCash / Easypaisa</option></select></div></div><p class="note" style="margin:8px 0 0">Balance (Total − Payment): <b id="resPayBal">'+rs(tot.total-resDraft.payment)+'</b></p></div>'
+  +'<div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap"><button class="btn orange" id="resFullPrev" style="flex:2">Full Preview dekhein →</button><button class="btn ghost" id="resItemsCancel" style="flex:1">Cancel</button></div>';
+ openSheet(h);
+ $$('#sheet [data-rp-qty]').forEach(function(b){b.addEventListener('click',function(){var p=b.getAttribute('data-rp-qty').split(':');var e=resDraft.food[p[0]]||{q:0,v:1};e.q+=+p[1];if(e.q<=0)delete resDraft.food[p[0]];else resDraft.food[p[0]]=e;renderResItemsPopup();});});
+ $$('#sheet [data-rp-vol]').forEach(function(b){b.addEventListener('click',function(){var p=b.getAttribute('data-rp-vol').split(':');var e=resDraft.food[p[0]]||{q:0,v:1};var i=VOL_STEPS.indexOf(+e.v||1);if(i<0)i=1;i+=+p[1];if(i<0)i=0;if(i>VOL_STEPS.length-1)i=VOL_STEPS.length-1;e.v=VOL_STEPS[i];if(!e.q)e.q=1;resDraft.food[p[0]]=e;renderResItemsPopup();});});
+ $$('#sheet [data-rp-deco]').forEach(function(b){b.addEventListener('click',function(){var p=b.getAttribute('data-rp-deco').split(':');var q=(resDraft.deco[p[0]]||0)+(+p[1]);if(q<=0)delete resDraft.deco[p[0]];else resDraft.deco[p[0]]=q;renderResItemsPopup();});});
+ var pa=$('#resPayAmt');if(pa)pa.addEventListener('input',function(){resDraft.payment=parseFloat(pa.value)||0;var b=$('#resPayBal');if(b)b.textContent=rs(resDraftTotals().total-resDraft.payment);});
+ var pm2=$('#resPayMethod');if(pm2)pm2.addEventListener('change',function(){resDraft.method=pm2.value;});
+ $('#resItemsCancel').addEventListener('click',function(){resDraft=null;closeSheet();});
+ $('#resFullPrev').addEventListener('click',function(){var p2=$('#resPayAmt');if(p2)resDraft.payment=parseFloat(p2.value)||0;var m2=$('#resPayMethod');if(m2)resDraft.method=m2.value;openResFullPreview();});
+}
+function openResFullPreview(){
+ var r=state.reservations[resDraft.idx];if(!r){closeSheet();return;}
+ var items=resDraftToItems();
+ var tmp={name:r.name,phone:r.phone,tableId:r.tableId,date:r.date,time:r.time,persons:r.persons,note:r.note,status:r.status,deco:items.deco,food:items.food,payment:resDraft.payment,payMethod:resDraft.method};
+ var h='<h3>Full Preview — Reservation</h3><p class="note">Confirm karne se pehle poori tafseel check kar lein — quantity aur volume (kg) ke saath.</p><div class="receipt">'+resBillReceiptHtml(tmp)+'</div>'
+  +'<div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap"><button class="btn green" id="resCounterDone" style="flex:2">Counter Done ✓</button><button class="btn gold" id="resPrintBtn" style="flex:1.4">Print — Printer</button><button class="btn ghost" id="resBackItems" style="flex:1">← Items par wapas</button></div>'
+  +'<p class="note">Print browser ke print dialog se aap ke device se connected printer par jata hai — print view khulne par browser/phone menu se Print choose karein.</p>';
+ openSheet(h);
+ $('#resBackItems').addEventListener('click',renderResItemsPopup);
+ $('#resPrintBtn').addEventListener('click',function(){showResBillPrint(tmp);});
+ $('#resCounterDone').addEventListener('click',function(){
+  r.food=items.food;r.deco=items.deco;r.payment=resDraft.payment;r.payMethod=resDraft.method;
+  save();resDraft=null;closeSheet();toast('Counter Done — '+r.name+' ki reservation ke items aur payment save ho gayi');renderCounter();
+ });
+}
+function showResBillPrint(r){
+ var pb=$('#printBill');
+ pb.innerHTML='<div class="print-page"><div class="receipt" style="border:0;max-width:none;margin:0">'+resBillReceiptHtml(r)+'</div><p class="noprint" style="text-align:center;margin-top:14px"><button class="btn ghost" id="pbCloseRes">Print view band karein</button></p><p class="note noprint" style="text-align:center">Print karne ke liye apne browser ya phone ke menu se Print choose karein — sirf ye bill print hoga.</p></div>';
+ pb.classList.add('open');document.body.classList.add('print-bill');closeSheet();
+ $('#pbCloseRes').addEventListener('click',function(){pb.classList.remove('open');document.body.classList.remove('print-bill');pb.innerHTML='';});
+ pb.scrollIntoView({behavior:'smooth',block:'start'});
+ toast('Reservation bill print view khul gaya — browser/phone menu se Print choose karein');
+}
+function openResQR(idx){
+ var r=state.reservations[idx];if(!r)return;
+ var t=getTable(r.tableId);
+ openSheet('<h3>Reservation QR — '+esc(r.name)+'</h3><p class="note">Har reservation ka apna QR code — guest isay scan karke apni reservation dekh sakega.</p><div style="text-align:center"><div class="qrbox" id="resQrBox" style="justify-content:center;display:flex"></div><p class="note" style="word-break:break-all">'+esc(resQrUrl(r))+'</p></div><div class="bill-line"><span>Table</span><b>'+esc(t?t.name:'Koi bhi table')+'</b></div><div class="bill-line"><span>Date / Time</span><b>'+esc((r.date||'—')+' '+(r.time||''))+'</b></div><div class="bill-line"><span>Persons</span><b>'+r.persons+'</b></div><div style="display:flex;gap:8px;margin-top:14px"><button class="btn ghost" id="resQrClose" style="flex:1">Band karein</button></div>');
+ makeQR($('#resQrBox'),resQrUrl(r),180);
+ $('#resQrClose').addEventListener('click',closeSheet);
+}
+function openRoomQR(roomId){
+ var r=roomById(roomId);if(!r)return;
+ openSheet('<h3>Room QR — '+esc(r.name)+'</h3><p class="note">Room add hote hi is ka QR code khud ban gaya hai — guest ye QR scan karke is room se order kar sakega.</p><div style="text-align:center"><div class="qrbox" id="roomQrBox" style="justify-content:center;display:flex"></div><p class="note" style="word-break:break-all">'+esc(roomQrUrl(r))+'</p></div><div class="bill-line"><span>Room Number</span><b>'+esc(r.roomNo||'—')+'</b></div><div class="bill-line"><span>Booking Person</span><b>'+esc(r.bookedBy||'—')+'</b></div><div class="bill-line"><span>Type</span><b>'+esc(r.type)+'</b></div><div class="bill-line"><span>Rate / night</span><b>'+rs(r.rate)+'</b></div><div style="display:flex;gap:8px;margin-top:14px"><button class="btn ghost" id="roomQrClose" style="flex:1">Band karein</button></div>');
+ makeQR($('#roomQrBox'),roomQrUrl(r),180);
+ $('#roomQrClose').addEventListener('click',closeSheet);
+}
+function checkoutSummariesHtml(){
+ var list=(state.checkoutSummaries||[]).slice().reverse();
+ var h='<h3 class="serif" style="color:var(--navy);margin:18px 0 8px">Checkout Summaries — QR same, naya record</h3><p class="note" style="margin:0 0 10px">Checkout par room ka QR code <b>same</b> rehta hai — summary ke liye har checkout par ek <b>naya record</b> banta hai.</p>';
+ if(!list.length)return h+'<div class="empty"><b>Abhi koi checkout summary nahi</b>Kisi room ka check-out karein — naya summary record yahan aa jayega, aur room ka QR bilkul same rahega.</div>';
+ h+=list.map(function(s){return '<div class="card" style="margin-bottom:10px"><h4 style="margin:0 0 4px;color:var(--navy)">'+esc(s.id)+' <span class="pill new">NEW RECORD</span></h4><div class="bill-line"><span>Waqt</span><b>'+esc(new Date(s.at).toLocaleString('en-PK'))+'</b></div><div class="bill-line"><span>Room</span><b>'+esc(s.roomName)+'</b></div><div class="bill-line"><span>Room Number</span><b>'+esc(s.roomNo||'—')+'</b></div><div class="bill-line"><span>Booking Person</span><b>'+esc(s.bookedBy||'—')+'</b></div><div class="bill-line"><span>Guest</span><b>'+esc(s.guest||'—')+'</b></div><div class="bill-line"><span>Room total'+(s.nights?' ('+s.nights+' nights)':'')+'</span><b class="num">'+rs(s.roomTotal)+'</b></div><div class="bill-line"><span>Khana total</span><b class="num">'+rs(s.foodTotal)+'</b></div><div class="bill-line total"><span>Grand total</span><b class="num">'+rs(s.grand)+'</b></div><div class="bill-line"><span>Room QR</span><b style="word-break:break-all;font-weight:400">'+esc(s.qr)+' — same, change nahi hua</b></div><div style="margin-top:8px"><button class="btn ghost sm" data-sum-qr="'+esc(s.roomId)+'">Room QR dekhein</button></div></div>';}).join('');
+ return h;
+}
+function openCheckoutSummarySheet(s){
+ openSheet('<h3>Checkout ho gaya ✓</h3><p class="note">Ek zaroori baat — is room ka QR code <b>SAME</b> hai, bilkul nahi badla. Summary ke liye ek <b>naya record ('+esc(s.id)+')</b> ban gaya hai.</p><div style="text-align:center"><div class="qrbox" id="coQrBox" style="justify-content:center;display:flex"></div><p class="note" style="word-break:break-all">'+esc(s.qr)+'</p></div><div class="bill-line"><span>Room</span><b>'+esc(s.roomName)+'</b></div><div class="bill-line"><span>Room Number</span><b>'+esc(s.roomNo||'—')+'</b></div><div class="bill-line"><span>Booking Person</span><b>'+esc(s.bookedBy||'—')+'</b></div><div class="bill-line"><span>Room total'+(s.nights?' ('+s.nights+' nights)':'')+'</span><b class="num">'+rs(s.roomTotal)+'</b></div><div class="bill-line total"><span>Grand total</span><b class="num">'+rs(s.grand)+'</b></div><div style="display:flex;gap:8px;margin-top:14px"><button class="btn ghost" id="coClose" style="flex:1">Band karein</button></div>');
+ makeQR($('#coQrBox'),s.qr,160);
+ $('#coClose').addEventListener('click',closeSheet);
 }
 function renderCounter(){
  if(!counterSel||!getTable(counterSel)){var ao=activeOrders()[0];counterSel=ao?ao.tableId:'T1';}
@@ -2235,7 +2397,7 @@ function renderCounter(){
  if(counterTab==='reserv'){ h+=reservationsHtml(); }
  else if(counterTab==='rooms'){ h+='<h3 class="serif" style="color:var(--navy);margin-top:2px">Rooms — Booking, check-in / check-out</h3><p class="note" style="margin:0 0 10px">Room book karein, guest ka check-in / check-out karein aur room ka bill bana kar print karein — room bills cash flow (HR) mein khud shamil ho jate hain.</p>'+roomsHtml('ct'); }
  else{
- h+=posTabsHtml();
+ h+='<p class="note" style="margin:0 0 8px"><b>Order type choose karein</b> — Dine-in (table par) ya Takeaway / Online (parcel).</p>'+posTabsHtml();
  if(counterPosTab==='takeaway'){ h+=takeawayHtml(); }
  else if(!counterTableOpen){ h+=tableViewHtml(); }
  else{
@@ -2293,6 +2455,7 @@ function renderCounter(){
    save();renderCounter();
  }
  $$('#view-counter [data-cqty]').forEach(function(b){b.addEventListener('click',function(){if(!selO)return;var p=b.getAttribute('data-cqty').split(':');var it=selO.items[+p[0]];if(!it)return;it.qty+=+p[1];if(it.qty<=0)selO.items.splice(+p[0],1);afterLineChange(selO);});});
+ $$('#view-counter [data-cdec]').forEach(function(b){b.addEventListener('click',function(){if(!selO)return;var mid=b.getAttribute('data-cdec');for(var i=0;i<selO.items.length;i++){if(selO.items[i].menuId===mid){selO.items[i].qty--;if(selO.items[i].qty<=0)selO.items.splice(i,1);break;}}afterLineChange(selO);});});
  $$('#view-counter [data-crmline]').forEach(function(b){b.addEventListener('click',function(){if(!selO)return;selO.items.splice(+b.getAttribute('data-crmline'),1);afterLineChange(selO);});});
  $$('#view-counter [data-cadd]').forEach(function(b){b.addEventListener('click',function(){
    var mid=b.getAttribute('data-cadd');var o=activeOrderFor(counterSel);
